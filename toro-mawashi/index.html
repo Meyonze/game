@@ -177,7 +177,7 @@ body.titling .bar,body.titling .raise{display:none}
 <div id="help" class="ov" hidden><div class="card sheet help">
   <h3>あそびかた</h3>
   <ul>
-    <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。</li>
+    <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
@@ -878,6 +878,7 @@ C.addEventListener('pointermove', e => {
   p.lx = e.clientX;
 });
 // そろう位置では段が吸い付いて重くなる。そのまま止まれば消え、強くなぞれば振り切って通過できる
+const VCATCH = 5;
 const ZONE = 0.42, HEAVY = 0.35, PULL = 22, CATCH = 0.13, BREAK = 0.62, DROPZ = 0.22;
 const clickOut = () => tone('triangle', 760, 380, 0.035, 0.12);
 const dropSnd = () => tone('sine', 200, 110, 0.07, 0.3);
@@ -960,6 +961,9 @@ function rowUpdate(p) {
   const now = performance.now();
   if (p.lastRaw === undefined) { p.lastRaw = raw; p.lastT = now; p.off = 0; }
   const dRaw = raw - p.lastRaw, dt = Math.min(0.05, (now - p.lastT) / 1000);
+  // 指の速さ（列/秒）。速くなぞっている間は吸い付かず、ゆっくり動かしたときだけカチッと止まる
+  if (dt > 0) p.vel = (p.vel || 0) * 0.7 + (Math.abs(dRaw) / dt) * 0.3;
+  const slow = (p.vel || 0) < VCATCH;
   p.lastRaw = raw; p.lastT = now;
   if (now < hitUntil || (spin && spin.rows.has(p.row))) return;
   // 見えている側で消えている最中のパネルがある段は、消え終わるまで動かさない（指の動きは捨てる）
@@ -993,11 +997,11 @@ function rowUpdate(p) {
   let k = Math.round(p.off);
   preview = magAt(k);
   const sm = x => x * x * (3 - 2 * x);
-  const slope = p.mv ? HEAVY + (1 - HEAVY) * sm(Math.min(1, Math.abs(p.off - k) / ZONE)) : 1;
+  const slope = p.mv && slow ? HEAVY + (1 - HEAVY) * sm(Math.min(1, Math.abs(p.off - k) / ZONE)) : 1;
   p.off += dRaw * slope;
   const k2 = Math.round(p.off);
   if (k2 !== k) { k = k2; preview = magAt(k); }
-  const mag = p.mv;
+  const mag = p.mv && slow;
   if (mag && Math.abs(p.off - k) < ZONE) p.off += (k - p.off) * Math.min(1, dt * PULL);
   // 下が空いている位置は通り過ぎず、そこで確定して落とす（速くなぞっても途中の位置を全部確かめる）
   {
@@ -1015,7 +1019,7 @@ function rowUpdate(p) {
         return;
       }
       // 見えている側でそろう位置は、光ったら抜けられない：通過しかけても必ずそこでカチッと止めて消す
-      if ((crossed || Math.abs(p.off - j) < CATCH) && simMatchesVis(p.row, j).vis) { catchAt(p, j, now); return; }
+      if (slow && (crossed || Math.abs(p.off - j) < CATCH) && simMatchesVis(p.row, j).vis) { catchAt(p, j, now); return; }
     }
   }
   // 十分近づいたら、パチンと位置に収まってそのまま消える
