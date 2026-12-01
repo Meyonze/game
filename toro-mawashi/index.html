@@ -416,7 +416,7 @@ scene.add(topRing);
 // ---- 盤面 ----
 let g = [], nextRow = [], rise = 0, score = 0, best = 0, cleared = 0, level = 1, chain = 1;
 let over = true, grace = 0, stopT = 0, raising = false, rowDrag = null, snap = null, preview = new Set();
-const RKEY = 'toro-mawashi-ranking-v8';
+const RKEY = 'toro-mawashi-ranking-v9';
 let ranking = [];
 try {
   const list = JSON.parse(localStorage.getItem(RKEY) || '[]');
@@ -505,7 +505,7 @@ let pst = {};
 const resetSt = () => { pst = {dist: 0, rel: 0, cat: 0, drp: 0, evD: 0, evC: 0, evJ: 0, ptD: 0, ptC: 0, ptJ: 0, lv: 0, rs: 0}; };
 resetSt();
 // 灯油：段を回すと減り、パネルを消すと戻る。時間でも少しずつ回復。少ないと段が重くなる（ムダ回しだけが重くなる）
-const FUEL_MAX = 30, FUEL_REGEN = 2, FUEL_LOW = 10;
+const FUEL_MAX = 30, FUEL_REGEN = 1, FUEL_LOW = 10, FUEL_REFUND = 0.6;
 let fuel = FUEL_MAX;
 function fuelUI() {
   const el = $('fuelB'); if (!el) return;
@@ -737,7 +737,7 @@ function step(dt) {
     if (chain > maxChain) maxChain = chain;
     const pts = nV ? Math.round((Math.round(10 * nV * nV * nV / 9) * chain + xV * 60 * chain) * streakMult()) : 0;
     if (nV) {
-      fuel = Math.min(FUEL_MAX, fuel + nV);
+      fuel = Math.min(FUEL_MAX, fuel + nV * FUEL_REFUND);
       const pj = xV * 60 * chain, pb = pts - pj;
       if (xV) { pst.evJ++; pst.ptJ += pj; }
       if (ms.size) { if (chain > 1) { pst.evC++; pst.ptC += pb; } else { pst.evD++; pst.ptD += pb; } }
