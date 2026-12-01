@@ -37,6 +37,7 @@ body{color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;u
 .stat b{font:700 28px/1.1 "Kaisei Decol",serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff3dc;text-shadow:0 0 14px rgba(255,170,90,.35)}
 .stat small{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 #ch{color:var(--hot)}
+#lv.low{color:#ff8a6a;text-shadow:0 0 14px rgba(255,90,60,.6)}
 button{pointer-events:auto;font:inherit;font-weight:700;font-size:16px;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(42,22,12,.9),rgba(22,10,5,.9));color:var(--ink);cursor:pointer;flex:1;max-width:190px;white-space:nowrap;touch-action:none}
 button:active,button.on{transform:scale(.96)}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -138,7 +139,7 @@ body.titling .bar,body.titling .raise{display:none}
     <button id="newb" class="ic" aria-label="最初から"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
     <button id="setb" class="ic" aria-label="操作の設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
   </div>
-  <div class="stat r"><span>レベル</span><b id="lv">1</b><small id="ch"></small></div>
+  <div class="stat r"><span>のこり</span><b id="lv">1:00</b><small id="ch"></small></div>
 </header>
 <button id="level" class="raise lv" aria-label="上の段を回して均す"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9c2.5-2 5.5 2 8 0s5.5 2 8 0M4 15h16"/></svg><span>ならす</span></button>
 <button id="raise" class="raise" aria-label="押している間せり上げ"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg><span>せり上げ</span></button>
@@ -179,7 +180,7 @@ body.titling .bar,body.titling .raise{display:none}
     <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
-    <li>塔はせり上がってきます。てっぺんが埋まったまま3秒でおしまい。</li>
+    <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
   </ul>
   <h3>ボタン</h3>
   <ul>
@@ -199,7 +200,7 @@ body.titling .bar,body.titling .raise{display:none}
   <div class="row" style="margin-top:18px"><button id="rankOk" class="pri">閉じる</button></div>
 </div></div>
 <div id="end" class="ov" hidden><div class="card res">
-  <h2>おしまい</h2>
+  <h2 id="endT">おしまい</h2>
   <div class="big" id="fs">0</div>
   <span class="badge" id="fr"></span>
   <div class="meta"><span>最大連鎖<b id="fc">0</b></span><span>レベル<b id="fl">1</b></span><span>時間<b id="ft">0:00</b></span></div>
@@ -457,7 +458,7 @@ function newGame() {
   }
   nextRow = makeRow((c, col) => g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
   rise = 0; score = 0; cleared = 0; level = 1; chain = 1; grace = 0; stopT = 0; rowDrag = null; snap = null; preview = new Set();
-  over = false; maxChain = 1; playSec = 0; runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   $('title').hidden = true; $('end').hidden = true;
   document.body.classList.remove('titling');
   ui();
@@ -465,8 +466,17 @@ function newGame() {
 function ui() {
   $('sc').textContent = score.toLocaleString();
   $('best').textContent = best ? 'ベスト ' + best.toLocaleString() : '';
-  $('lv').textContent = level;
-  $('ch').textContent = chain > 1 ? chain + '連鎖中' : '';
+  $('ch').textContent = 'Lv' + level + (chain > 1 ? '・' + chain + '連鎖中' : '');
+  timerUI();
+}
+// 制限時間（基本1分）
+const TIME = 60;
+let timeUp = false, lastTick = -1;
+function timerUI() {
+  const left = Math.max(0, Math.ceil(TIME - playSec));
+  $('lv').textContent = fmtSec(left);
+  $('lv').classList.toggle('low', left <= 10);
+  if (!over && left <= 5 && left > 0 && left !== lastTick) { lastTick = left; tone('square', 1320, 1320, 0.05, 0.08); }
 }
 function pop(s) { const p = $('pop'); p.textContent = s; p.className = ''; void p.offsetWidth; p.className = 'go'; }
 function gravity(f) {
@@ -554,6 +564,8 @@ function shift() {
 function gameOver() {
   over = true; raising = false; $('raise').classList.remove('on');
   const place = recordRun();
+  $('endT').textContent = timeUp ? 'タイムアップ' : 'おしまい';
+  if (timeUp) tone('triangle', 880, 440, 0.4, 0.2);
   $('fs').textContent = score.toLocaleString();
   $('fr').textContent = place === 1 ? 'ベスト更新！' : place ? place + '位に入りました' : 'ランク外';
   $('fc').textContent = maxChain; $('fl').textContent = level; $('ft').textContent = fmtSec(playSec);
@@ -620,6 +632,8 @@ const spinOff = r => {
 };
 function step(dt) {
   playSec += dt;
+  timerUI();
+  if (playSec >= TIME) { timeUp = true; return gameOver(); }
   if (spin) {
     spin.t += dt;
     if (spin.t >= spin.dur) { spin.rows.forEach((k, r) => rotate(g, r, k)); spin = null; if (levelMore > 0) { levelMore--; levelWait = true; } else { clickIn(); leveling = false; } }
