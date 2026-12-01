@@ -60,7 +60,6 @@ button.ic{flex:none;display:flex;align-items:center;justify-content:center;width
 #pop{position:fixed;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 84px);text-align:center;font:700 32px/1.2 "Kaisei Decol",serif;pointer-events:none;opacity:0;z-index:2;
   background:linear-gradient(180deg,#fff6d8,#ffc25e 55%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,150,60,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.6))}
 #pop.go{animation:up 1s ease-out}
-#pop.bad{background:linear-gradient(180deg,#ffd0c8,#ff6a5a 60%,#c83a30);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 8px rgba(255,80,60,.5)) drop-shadow(0 2px 2px rgba(0,0,0,.6));font-size:24px}
 @keyframes up{0%{opacity:0;transform:translateY(12px) scale(.85)}15%{opacity:1;transform:scale(1.06)}25%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,6,20,.62);z-index:3;padding:16px}
 .ov[hidden]{display:none}
@@ -181,7 +180,6 @@ body.titling .bar,body.titling .raise{display:none}
     <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
-    <li>回して何も消えず何も落ちなかったら<b>空振り</b>。残り時間が1.5秒減ります。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
   </ul>
   <h3>ボタン</h3>
@@ -189,10 +187,13 @@ body.titling .bar,body.titling .raise{display:none}
     <li><b>せり上げ</b>：押している間、早送り　<b>ならす</b>：上の段の高さをそろえる</li>
   </ul>
   <h3>得点</h3>
+  <p>一度にたくさん消すほど大きく伸びます。連鎖すると連鎖数倍。</p>
   <table class="pts"><tbody>
-    <tr><td>1枚消す</td><td>10点 × 連鎖数²</td></tr>
-    <tr><td>4枚以上</td><td>1枚ごと +30点</td></tr>
-    <tr><td>追い消し</td><td>1枚ごと +60点 × 連鎖数</td></tr>
+    <tr><td>3枚</td><td>30点</td></tr>
+    <tr><td>4枚</td><td>71点</td></tr>
+    <tr><td>5枚</td><td>139点</td></tr>
+    <tr><td>6枚</td><td>240点</td></tr>
+    <tr><td>追い消し</td><td>1枚ごと +60点</td></tr>
   </tbody></table>
   <div class="row" style="margin-top:18px"><button id="howOk" class="pri">閉じる</button></div>
 </div></div>
@@ -460,7 +461,7 @@ function newGame() {
   }
   nextRow = makeRow((c, col) => g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
   rise = 0; score = 0; cleared = 0; level = 1; chain = 1; grace = 0; stopT = 0; rowDrag = null; snap = null; preview = new Set();
-  over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; judges = []; runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   $('title').hidden = true; $('end').hidden = true;
   document.body.classList.remove('titling');
   ui();
@@ -480,10 +481,7 @@ function timerUI() {
   $('lv').classList.toggle('low', left <= 10);
   if (!over && left <= 5 && left > 0 && left !== lastTick) { lastTick = left; tone('square', 1320, 1320, 0.05, 0.08); }
 }
-function pop(s, bad) { const p = $('pop'); p.textContent = s; p.className = ''; void p.offsetWidth; p.className = 'go' + (bad ? ' bad' : ''); }
-// 空振り判定：段を回して何も消えず、何も落ちなかったら残り時間が減る
-const MISS = 1.5;
-let judges = [];
+function pop(s) { const p = $('pop'); p.textContent = s; p.className = ''; void p.offsetWidth; p.className = 'go'; }
 function gravity(f) {
   for (let c = 0; c < N; c++) {
     const segs = f >= 0 ? [[0, f - 1], [f + 1, ROWS - 1]] : [[0, ROWS - 1]];
@@ -684,7 +682,7 @@ function step(dt) {
     const nV = arr.filter(t => visT.has(t)).length, xV = extra.filter(t => visT.has(t)).length;
     if (nV && ms.size) chain = arr.some(t => t.chainy && visT.has(t)) ? chain + 1 : 1;
     if (chain > maxChain) maxChain = chain;
-    const pts = nV ? nV * 10 * chain * chain + Math.max(0, nV - 3) * 30 + xV * 60 * chain : 0;
+    const pts = nV ? Math.round(10 * nV * nV * nV / 9) * chain + xV * 60 * chain : 0;
     score += pts; cleared += nV;
     level = Math.min(20, 1 + Math.floor(cleared / 45));
     ms.forEach(t => { t.st = 'clr'; t.t = 0; t.chainy = false; });
@@ -715,7 +713,6 @@ function step(dt) {
       if (Math.cos(an - camA) > 0.25) seen = true;
     }
     if (nV) {
-      judges.forEach(j => { j.ok = true; });
       if (chain > 1) { for (let i = 0; i < Math.min(chain - 1, 4); i++) setTimeout(() => spawnFirework(chain), i * 220); boom(chain); }
       if (seen) hitUntil = performance.now() + HIT * 1000;
       pop((xV ? '追い消し! ' : '') + (chain > 1 ? chain + '連鎖! ' : '') + '+' + pts);
@@ -731,12 +728,6 @@ function step(dt) {
     if (t && t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r))) t.chainy = false;
   }
   if (!clearing && !falling && chain > 1) { chain = 1; ui(); }
-  // 空振りの判定（離してから少し待って、何も消えなければ時間を減らす）
-  for (let i = judges.length - 1; i >= 0; i--) {
-    const j = judges[i]; j.t += dt;
-    if (j.ok) { judges.splice(i, 1); continue; }
-    if (j.t > 0.35) { judges.splice(i, 1); playSec += MISS; pop('空振り −' + MISS + '秒', true); tone('sawtooth', 170, 110, 0.14, 0.12); }
-  }
   // ならすの続き：落ち切ったら、まだ平らにできるか確かめてもう一度回す
   if (levelWait && !spin) { levelWait = false; startLevel(true); }
   if (stopT > 0) stopT -= dt;
@@ -808,13 +799,13 @@ function render(now) {
 }
 
 // ---- 操作（複数の指を同時に扱う） ----
-const DEF = {turn: 1, orb: 9, auto: 1, snd: true, skin: 0, side: 'l'};
+const DEF = {turn: 1.8, orb: 9, auto: 1, snd: true, skin: 0, side: 'l'};
 let cfg = {...DEF};
-try { Object.assign(cfg, JSON.parse(localStorage.getItem('tower-cfg2') || '{}')); } catch (e) {}
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('tower-cfg3') || '{}')); } catch (e) {}
 function applyCfg(save) {
   $('sTurn').value = cfg.turn; $('sOrb').value = cfg.orb; $('sAuto').value = cfg.auto; $('sSnd').checked = !!cfg.snd; document.querySelectorAll('#sSkin button').forEach(b => b.classList.toggle('on', +b.dataset.v === cfg.skin)); document.querySelectorAll('#sSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.side)); $('raise').classList.toggle('r', cfg.side === 'r'); $('level').classList.toggle('r', cfg.side === 'r'); $('oAuto').textContent = cfg.auto;
   $('oTurn').textContent = (+cfg.turn).toFixed(1); $('oOrb').textContent = cfg.orb;
-  if (save) try { localStorage.setItem('tower-cfg2', JSON.stringify(cfg)); } catch (e) {}
+  if (save) try { localStorage.setItem('tower-cfg3', JSON.stringify(cfg)); } catch (e) {}
 }
 $('sTurn').oninput = e => { cfg.turn = +e.target.value; applyCfg(true); };
 $('sOrb').oninput = e => { cfg.orb = +e.target.value; applyCfg(true); };
@@ -981,7 +972,6 @@ function rowUpdate(p) {
   // 見えている側で消えている最中のパネルがある段は、消え終わるまで動かさない（指の動きは捨てる）
   if (g[p.row].some((t, c) => t && t.st === 'clr' && Math.cos((c + p.off) * STEP - camA) > 0.2)) return;
   const before = p.off;
-  if (Math.abs(raw) >= 0.6) p.moved = true;
   // 回した分だけ塔が少し押し上がる
   const cross = Math.round(raw);
   if (cross !== p.lastCross) {
@@ -1028,7 +1018,7 @@ function rowUpdate(p) {
         rotate(g, p.row, j);
         p.off = 0; p.seat = null; p.broke = null;
         preview = new Set();
-        dropSnd(); p.hit = true;
+        dropSnd();
         return;
       }
       // 見えている側でそろう位置は、光ったら抜けられない：通過しかけても必ずそこでカチッと止めて消す
@@ -1039,7 +1029,6 @@ function rowUpdate(p) {
   if (mag && Math.abs(p.off - k) < CATCH) catchAt(p, k, now);
 }
 function catchAt(p, k, now) {
-  p.hit = true;
   rotate(g, p.row, k);
   p.off = 0; p.seat = null; p.broke = null;
   preview = new Set();
@@ -1054,7 +1043,6 @@ function up(e) {
   if (p.mode === 'row') {
     snap = {row: p.row, from: p.off, to: Math.round(p.off), off: p.off, t: 0};
     preview = new Set();
-    if (!over && (p.moved || Math.round(p.off) !== 0)) judges.push({t: 0, ok: !!p.hit});
   }
   if (rowDrag === p) rowDrag = null;
 }
