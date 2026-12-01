@@ -184,7 +184,7 @@ body.titling .bar,body.titling .raise{display:none}
   <ul>
     <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
-    <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
+    <li>得点になるのは、<b>つかんだパネル（光ります）でそろえた消去</b>と、そこから続く連鎖だけ。偶然そろったものや裏側で消えたものは0点です。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
   </ul>
   <h3>ボタン</h3>
@@ -406,7 +406,7 @@ scene.add(topRing);
 // ---- 盤面 ----
 let g = [], nextRow = [], rise = 0, score = 0, best = 0, cleared = 0, level = 1, chain = 1;
 let over = true, grace = 0, stopT = 0, raising = false, rowDrag = null, snap = null, preview = new Set();
-const RKEY = 'toro-mawashi-ranking-v6';
+const RKEY = 'toro-mawashi-ranking-v7';
 let ranking = [];
 try {
   const list = JSON.parse(localStorage.getItem(RKEY) || '[]');
@@ -488,6 +488,7 @@ function timerUI() {
 }
 // 連続ボーナス：指を離すたびに、見えている側で何か消せていれば連続数が増え、倍率が上がる。外したら倍率が戻るだけ
 let streak = 0, judges = [];
+let aim = null, aimUntil = 0;
 const streakMult = () => 1;
 function streakUI(bump) {
   const el = $('streak');
@@ -562,6 +563,8 @@ function simMatchesVis(r, k) {
   g = g.map(row => row.slice());
   rotate(g, r, k); gravity(-1);
   const res = new Set([...lines(g, t => t.st === 'n' || (t.st === 'clr' && t.t < JOIN))].filter(t => t.st === 'n'));
+  // 磁石と光は、つかんだパネルがそろう位置だけ
+  if (aim && !res.has(aim)) { g = save; return {set: new Set(), vis: false}; }
   let vis = false;
   if (res.size) for (let rr = 0; rr < ROWS && !vis; rr++) for (let c = 0; c < N; c++) if (res.has(g[rr][c]) && Math.cos(c * STEP - camA) > 0.35) { vis = true; break; }
   g = save;
@@ -651,6 +654,7 @@ const spinOff = r => {
 };
 function step(dt) {
   playSec += dt;
+  if (aim && !rowDrag && performance.now() > aimUntil) aim = null;
   timerUI();
   if (playSec >= TIME) { timeUp = true; return gameOver(); }
   if (spin) {
@@ -671,7 +675,7 @@ function step(dt) {
     t.t += dt;
     if (t.t >= CLR) {
       drop(t); g[r][c] = null; removed = true;
-      for (let q = r + 1; q < ROWS; q++) if (g[q][c] && g[q][c].st === 'n') g[q][c].chainy = true;
+      for (let q = r + 1; q < ROWS; q++) if (g[q][c] && g[q][c].st === 'n') { g[q][c].chainy = true; g[q][c].chainSc = !!t.sc; }
     }
   }
   gravity(-1);
@@ -695,8 +699,13 @@ function step(dt) {
       const t = g[r][c];
       if (t && (ms.has(t) || extra.includes(t)) && Math.cos((c + (r === fr0 ? fo0 : 0)) * STEP - camA) > 0.25) visT.add(t);
     }
-    const nV = arr.filter(t => visT.has(t)).length, xV = extra.filter(t => visT.has(t)).length;
-    if (nV && ms.size) chain = arr.some(t => t.chainy && visT.has(t)) ? chain + 1 : 1;
+    // 得点になるのは「つかんだパネルでそろえた消去」と、そこから続く連鎖だけ。偶然そろったものは消えるが0点
+    const aimed = !!aim && (ms.has(aim) || extra.includes(aim));
+    const fromScored = arr.some(t => t.chainy && t.chainSc);
+    const sc = aimed || fromScored;
+    arr.forEach(t => { t.sc = sc; });
+    const nV = sc ? arr.filter(t => visT.has(t)).length : 0, xV = sc ? extra.filter(t => visT.has(t)).length : 0;
+    if (nV && ms.size) chain = fromScored ? chain + 1 : 1;
     if (chain > maxChain) maxChain = chain;
     const pts = nV ? Math.round((Math.round(10 * nV * nV * nV / 9) * chain + xV * 60 * chain) * streakMult()) : 0;
     if (nV) judges.forEach(j => { j.ok = true; });
@@ -742,7 +751,7 @@ function step(dt) {
   }
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
     const t = g[r][c];
-    if (t && t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r))) t.chainy = false;
+    if (t && t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r))) { t.chainy = false; t.chainSc = false; }
   }
   if (!clearing && !falling && chain > 1) { chain = 1; ui(); }
   // 連続ボーナスの判定（離してから少し待って決める）
@@ -800,7 +809,7 @@ function placeTile(t, c, off, puff) {
   if (t.st === 'clr') {
     if (t.t < 0.26) { if (Math.floor(t.t / 0.065) % 2 === 0) sm = cm = flash; }
     else sc = Math.max(0.001, 1 - (t.t - 0.26) / (CLR - 0.26));
-  } else if (preview.has(t)) sm = glow[t.col];
+  } else if (preview.has(t) || t === aim) sm = glow[t.col];
   m.material[0] = cm; m.material[1] = sm;
   const pf = puff || 1;
   m.scale.set(pf, sc, pf);
@@ -880,7 +889,7 @@ C.addEventListener('pointerdown', e => {
   if (cell) {
     if (rowDrag) p.mode = 'none';
     else {
-      finishSnap(); p.mode = 'pending'; p.row = cell.r; p.c = cell.c; p.off = 0; p.k = 0; rowDrag = p; }
+      finishSnap(); p.mode = 'pending'; p.row = cell.r; p.c = cell.c; p.tile = g[cell.r][cell.c]; p.off = 0; p.k = 0; rowDrag = p; }
   }
   ptrs.set(e.pointerId, p);
 });
@@ -901,6 +910,7 @@ C.addEventListener('pointermove', e => {
         const p1 = proj(new THREE.Vector3(RAD * Math.sin(a + STEP / 2), y, RAD * Math.cos(a + STEP / 2)));
         p.u = p1.sub(p0).multiplyScalar(2); p.uu = Math.max(p.u.lengthSq(), 1);
         p.camA0 = camA; p.shift = 0;
+        aim = p.tile; aimUntil = Infinity;
         p.mode = 'row';
       }
     }
@@ -1077,6 +1087,7 @@ function up(e) {
     if (!over && (p.moved || p.hit || Math.round(p.off) !== 0)) judges.push({t: 0, ok: !!p.hit, neutral: !!p.dropped && !p.hit});
   }
   if (rowDrag === p) rowDrag = null;
+  if (p.mode === 'row' || p.mode === 'spent') aimUntil = performance.now() + 600;
 }
 C.addEventListener('pointerup', up);
 C.addEventListener('pointercancel', up);
