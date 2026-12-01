@@ -17,8 +17,9 @@ Meyonze Games の一部として https://meyonze.github.io/game/toro-mawashi/ �
 - 一度に消した枚数 n に対して round(10 × n³ / 9) 点（3枚30・4枚71・5枚139・6枚240）× 連鎖数
 - 追い消し：足した1枚ごとに +60点 × 連鎖数
 - 得点・連鎖・レベルになるのは見えている側で消えた分だけ（裏側で消えても0点）
+- 連続ボーナス：指を離すたびに見えている側で消せていると、1回ごとに+0.3倍（最大×7）。外すと倍率が戻る
 
-ランキングはこのブラウザの localStorage（`toro-mawashi-ranking-v4`）に TOP 10 を保存。
+ランキングはこのブラウザの localStorage（`toro-mawashi-ranking-v5`）に TOP 10 を保存。
 
 ## 構成
 

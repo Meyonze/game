@@ -60,6 +60,10 @@ button.ic{flex:none;display:flex;align-items:center;justify-content:center;width
 #pop{position:fixed;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 84px);text-align:center;font:700 32px/1.2 "Kaisei Decol",serif;pointer-events:none;opacity:0;z-index:2;
   background:linear-gradient(180deg,#fff6d8,#ffc25e 55%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,150,60,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.6))}
 #pop.go{animation:up 1s ease-out}
+#streak{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 60px);z-index:2;pointer-events:none;padding:3px 14px;border-radius:999px;background:linear-gradient(180deg,rgba(255,190,100,.95),rgba(240,120,40,.95));color:#3a1406;font:700 15px/1.3 "Kaisei Decol",serif;box-shadow:0 0 18px rgba(255,150,60,.6);white-space:nowrap}
+#streak[hidden]{display:none}
+#streak.bump{animation:bump .3s ease-out}
+@keyframes bump{40%{transform:translateX(-50%) scale(1.18)}}
 @keyframes up{0%{opacity:0;transform:translateY(12px) scale(.85)}15%{opacity:1;transform:scale(1.06)}25%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,6,20,.62);z-index:3;padding:16px}
 .ov[hidden]{display:none}
@@ -143,6 +147,7 @@ body.titling .bar,body.titling .raise{display:none}
 </header>
 <button id="level" class="raise lv" aria-label="上の段を回して均す"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9c2.5-2 5.5 2 8 0s5.5 2 8 0M4 15h16"/></svg><span>ならす</span></button>
 <button id="raise" class="raise" aria-label="押している間せり上げ"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg><span>せり上げ</span></button>
+<div id="streak" hidden></div>
 <div id="pop"></div>
 <div id="set" class="ov" hidden><div class="card sheet">
   <h3>操作の設定<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">一時停止中</small></h3>
@@ -180,6 +185,7 @@ body.titling .bar,body.titling .raise{display:none}
     <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
+    <li>指を離すたびに消せていると<b>連続ボーナス</b>で倍率アップ（1回ごとに+0.3倍、最大×7）。外すと倍率が戻ります。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
   </ul>
   <h3>ボタン</h3>
@@ -401,7 +407,7 @@ scene.add(topRing);
 // ---- 盤面 ----
 let g = [], nextRow = [], rise = 0, score = 0, best = 0, cleared = 0, level = 1, chain = 1;
 let over = true, grace = 0, stopT = 0, raising = false, rowDrag = null, snap = null, preview = new Set();
-const RKEY = 'toro-mawashi-ranking-v4';
+const RKEY = 'toro-mawashi-ranking-v5';
 let ranking = [];
 try {
   const list = JSON.parse(localStorage.getItem(RKEY) || '[]');
@@ -461,7 +467,7 @@ function newGame() {
   }
   nextRow = makeRow((c, col) => g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
   rise = 0; score = 0; cleared = 0; level = 1; chain = 1; grace = 0; stopT = 0; rowDrag = null; snap = null; preview = new Set();
-  over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; streak = 0; judges = []; streakUI(false); runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   $('title').hidden = true; $('end').hidden = true;
   document.body.classList.remove('titling');
   ui();
@@ -480,6 +486,15 @@ function timerUI() {
   $('lv').textContent = fmtSec(left);
   $('lv').classList.toggle('low', left <= 10);
   if (!over && left <= 5 && left > 0 && left !== lastTick) { lastTick = left; tone('square', 1320, 1320, 0.05, 0.08); }
+}
+// 連続ボーナス：指を離すたびに、見えている側で何か消せていれば連続数が増え、倍率が上がる。外したら倍率が戻るだけ
+let streak = 0, judges = [];
+const streakMult = () => 1 + Math.min(streak * 0.3, 6);
+function streakUI(bump) {
+  const el = $('streak');
+  el.hidden = streak < 2;
+  el.textContent = streak + '連続 ×' + streakMult().toFixed(1);
+  if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
 function pop(s) { const p = $('pop'); p.textContent = s; p.className = ''; void p.offsetWidth; p.className = 'go'; }
 function gravity(f) {
@@ -682,7 +697,8 @@ function step(dt) {
     const nV = arr.filter(t => visT.has(t)).length, xV = extra.filter(t => visT.has(t)).length;
     if (nV && ms.size) chain = arr.some(t => t.chainy && visT.has(t)) ? chain + 1 : 1;
     if (chain > maxChain) maxChain = chain;
-    const pts = nV ? Math.round(10 * nV * nV * nV / 9) * chain + xV * 60 * chain : 0;
+    const pts = nV ? Math.round((Math.round(10 * nV * nV * nV / 9) * chain + xV * 60 * chain) * streakMult()) : 0;
+    if (nV) judges.forEach(j => { j.ok = true; });
     score += pts; cleared += nV;
     level = Math.min(20, 1 + Math.floor(cleared / 45));
     ms.forEach(t => { t.st = 'clr'; t.t = 0; t.chainy = false; });
@@ -728,6 +744,12 @@ function step(dt) {
     if (t && t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r))) t.chainy = false;
   }
   if (!clearing && !falling && chain > 1) { chain = 1; ui(); }
+  // 連続ボーナスの判定（離してから少し待って決める）
+  for (let i = judges.length - 1; i >= 0; i--) {
+    const j = judges[i]; j.t += dt;
+    if (j.ok) { judges.splice(i, 1); streak++; streakUI(true); if (streak >= 2) tone('triangle', 660 * Math.pow(1.06, Math.min(streak, 12)), 990 * Math.pow(1.06, Math.min(streak, 12)), 0.08, 0.1); continue; }
+    if (j.t > 0.4) { judges.splice(i, 1); if (!j.neutral) { if (streak >= 2) { pop('連続とぎれ'); tone('sine', 420, 220, 0.18, 0.12); } streak = 0; streakUI(false); } }
+  }
   // ならすの続き：落ち切ったら、まだ平らにできるか確かめてもう一度回す
   if (levelWait && !spin) { levelWait = false; startLevel(true); }
   if (stopT > 0) stopT -= dt;
@@ -972,6 +994,7 @@ function rowUpdate(p) {
   // 見えている側で消えている最中のパネルがある段は、消え終わるまで動かさない（指の動きは捨てる）
   if (g[p.row].some((t, c) => t && t.st === 'clr' && Math.cos((c + p.off) * STEP - camA) > 0.2)) return;
   const before = p.off;
+  if (Math.abs(raw) >= 0.6) p.moved = true;
   // 回した分だけ塔が少し押し上がる
   const cross = Math.round(raw);
   if (cross !== p.lastCross) {
@@ -1018,7 +1041,7 @@ function rowUpdate(p) {
         rotate(g, p.row, j);
         p.off = 0; p.seat = null; p.broke = null;
         preview = new Set();
-        dropSnd();
+        dropSnd(); p.dropped = true;
         return;
       }
       // 見えている側でそろう位置は、光ったら抜けられない：通過しかけても必ずそこでカチッと止めて消す
@@ -1029,6 +1052,7 @@ function rowUpdate(p) {
   if (mag && Math.abs(p.off - k) < CATCH) catchAt(p, k, now);
 }
 function catchAt(p, k, now) {
+  p.hit = true;
   rotate(g, p.row, k);
   p.off = 0; p.seat = null; p.broke = null;
   preview = new Set();
@@ -1043,6 +1067,8 @@ function up(e) {
   if (p.mode === 'row') {
     snap = {row: p.row, from: p.off, to: Math.round(p.off), off: p.off, t: 0};
     preview = new Set();
+    // 回した手だけを判定。落としただけ（消えていない）の手は、連続を切らない
+    if (!over && (p.moved || p.hit || Math.round(p.off) !== 0)) judges.push({t: 0, ok: !!p.hit, neutral: !!p.dropped && !p.hit});
   }
   if (rowDrag === p) rowDrag = null;
 }
