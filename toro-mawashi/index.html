@@ -198,7 +198,7 @@ body.titling .bar,body.titling .raise{display:none}
   </ul>
   <h3>ボタン</h3>
   <ul>
-    <li><b>せり上げ</b>：押している間、早送り　<b>ならす</b>：上の段の高さをそろえる（1回につき灯油を4使います）</li>
+    <li><b>せり上げ</b>：押している間、早送り　<b>ならす</b>：上の段の高さをそろえる（1回につき灯油を2使います）</li>
   </ul>
   <h3>得点</h3>
   <p>一度にたくさん消すほど大きく伸びます。連鎖すると連鎖数倍。</p>
@@ -416,7 +416,7 @@ scene.add(topRing);
 // ---- 盤面 ----
 let g = [], nextRow = [], rise = 0, score = 0, best = 0, cleared = 0, level = 1, chain = 1;
 let over = true, grace = 0, stopT = 0, raising = false, rowDrag = null, snap = null, preview = new Set();
-const RKEY = 'toro-mawashi-ranking-v10';
+const RKEY = 'toro-mawashi-ranking-v11';
 let ranking = [];
 try {
   const list = JSON.parse(localStorage.getItem(RKEY) || '[]');
@@ -505,7 +505,7 @@ let pst = {};
 const resetSt = () => { pst = {distF: 0, lvCols: 0, dist: 0, rel: 0, cat: 0, drp: 0, evD: 0, evC: 0, evJ: 0, ptD: 0, ptC: 0, ptJ: 0, lv: 0, rs: 0}; };
 resetSt();
 // 灯油：段を回すと減り、パネルを消すと戻る。時間でも少しずつ回復。少ないと段が重くなる（ムダ回しだけが重くなる）
-const FUEL_MAX = 30, FUEL_REGEN = 1, FUEL_LOW = 10, FUEL_REFUND = 0.6, LEVEL_COST = 4;
+const FUEL_MAX = 30, FUEL_REGEN = 0.8, FUEL_LOW = 10, FUEL_REFUND = 0.45, LEVEL_COST = 2;
 let fuel = FUEL_MAX;
 function fuelUI() {
   const el = $('fuelB'); if (!el) return;
