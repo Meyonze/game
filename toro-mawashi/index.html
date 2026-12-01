@@ -176,36 +176,21 @@ body.titling .bar,body.titling .raise{display:none}
 <div id="help" class="ov" hidden><div class="card sheet help">
   <h3>あそびかた</h3>
   <ul>
-    <li>塔の段を<b>左右になぞる</b>と、ダイヤル錠のようにその段だけ回ります。</li>
-    <li>同じ色が<b>縦か横に3つ以上</b>並ぶと消えます。横は塔をぐるっと一周つながっています。</li>
-    <li>見えている側でそろう位置に来ると、段が<b>カチッ</b>と止まってすぐ消えます。下が空いている位置でも止まり、パネルがストンと落ちます。</li>
+    <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。</li>
+    <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
+    <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
+    <li>塔はせり上がってきます。てっぺんが埋まったまま3秒でおしまい。</li>
   </ul>
-  <h3>連鎖と追い消し</h3>
+  <h3>ボタン</h3>
   <ul>
-    <li>消えたあとに落ちてきたパネルでまたそろうと<b>連鎖</b>。2連鎖以上で花火が上がります。</li>
-    <li>消えている最中のパネルに、上か下の段を回して同じ色を縦に足すと<b>追い消し</b>。足すたびに消える時間が延びて、さらに足せます。</li>
-  </ul>
-  <h3>せり上がりとおしまい</h3>
-  <ul>
-    <li>塔は床から少しずつせり上がります。段を回したぶんも、わずかに押し上がります。</li>
-    <li>一番上の段が埋まったまま<b>3秒</b>たつとおしまいです（枠が赤く光ります）。消えている最中と連鎖の直後は、せり上がりが止まります。</li>
-    <li>パネルを45枚消すごとにレベルが上がり、せり上がりが速くなります。</li>
-  </ul>
-  <h3>ボタンと操作</h3>
-  <ul>
-    <li><b>せり上げ</b>：押している間、塔を早送りでせり上げます。</li>
-    <li><b>ならす</b>：でこぼこになった上の方の段をぐるっと回して、列の高さをそろえます。</li>
-    <li>塔の外側をなぞると視点が回ります。塔は自動でもゆっくり回っています。</li>
-    <li>画面上の設定ボタンを開いている間は一時停止します。↻ボタンで最初からやり直せます。</li>
+    <li><b>せり上げ</b>：押している間、早送り　<b>ならす</b>：上の段の高さをそろえる</li>
   </ul>
   <h3>得点</h3>
   <table class="pts"><tbody>
-    <tr><td>パネルを消す</td><td>1枚 10点 × 連鎖数²</td></tr>
-    <tr><td>4枚以上まとめて消す</td><td>3枚を超えた1枚ごと +30点</td></tr>
-    <tr><td>追い消し</td><td>足した1枚ごと +60点 × 連鎖数</td></tr>
-    <tr><td>連鎖の倍率</td><td>2連鎖 ×4<br>3連鎖 ×9<br>4連鎖 ×16</td></tr>
+    <tr><td>1枚消す</td><td>10点 × 連鎖数²</td></tr>
+    <tr><td>4枚以上</td><td>1枚ごと +30点</td></tr>
+    <tr><td>追い消し</td><td>1枚ごと +60点 × 連鎖数</td></tr>
   </tbody></table>
-  <p class="note">例：3枚消しの2連鎖目は 3×10×4 ＝ 120点。5枚消しなら 5×10×1＋2×30 ＝ 110点。</p>
   <div class="row" style="margin-top:18px"><button id="howOk" class="pri">閉じる</button></div>
 </div></div>
 <div id="rankv" class="ov" hidden><div class="card sheet">
@@ -671,10 +656,17 @@ function step(dt) {
   const extra = [...lines(g, (t, r) => okN(t, r) || (!leveling && t.st === 'clr' && t.t < JOIN && r !== f))].filter(t => t.st === 'n' && !ms.has(t));
   if (ms.size || extra.length) {
     const arr = [...ms, ...extra];
-    if (ms.size) chain = arr.some(t => t.chainy) ? chain + 1 : 1;
+    // 見えている側で消えたパネルだけが得点・連鎖・レベルになる。裏側で消えたものは灯りが見えないので無得点
+    const fr0 = frozen(), fo0 = heldOff(), visT = new Set();
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
+      const t = g[r][c];
+      if (t && (ms.has(t) || extra.includes(t)) && Math.cos((c + (r === fr0 ? fo0 : 0)) * STEP - camA) > 0.25) visT.add(t);
+    }
+    const nV = arr.filter(t => visT.has(t)).length, xV = extra.filter(t => visT.has(t)).length;
+    if (nV && ms.size) chain = arr.some(t => t.chainy && visT.has(t)) ? chain + 1 : 1;
     if (chain > maxChain) maxChain = chain;
-    const pts = arr.length * 10 * chain * chain + Math.max(0, arr.length - 3) * 30 + extra.length * 60 * chain;
-    score += pts; cleared += arr.length;
+    const pts = nV ? nV * 10 * chain * chain + Math.max(0, nV - 3) * 30 + xV * 60 * chain : 0;
+    score += pts; cleared += nV;
     level = Math.min(20, 1 + Math.floor(cleared / 45));
     ms.forEach(t => { t.st = 'clr'; t.t = 0; t.chainy = false; });
     // 追い消ししたら、つながっている同じ色の消えかけパネル全体の消える時間を最初からやり直す。
@@ -703,12 +695,14 @@ function step(dt) {
       spawnOrb(Math.sin(an) * (RAD + 0.25), (r + rise) * RH + RH / 2, Math.cos(an) * (RAD + 0.25), LCOL[g[r][c].col]);
       if (Math.cos(an - camA) > 0.25) seen = true;
     }
-    if (chain > 1) { for (let i = 0; i < Math.min(chain - 1, 4); i++) setTimeout(() => spawnFirework(chain), i * 220); boom(chain); }
-    if (seen) hitUntil = performance.now() + HIT * 1000;
-    pop((extra.length ? '追い消し! ' : '') + (chain > 1 ? chain + '連鎖! ' : '') + '+' + pts);
-    if (ms.size) chainSnd(chain, arr.length);
-    if (extra.length) joinSnd(extra.length);
-    if (chain > 1) stopT = Math.max(stopT, 0.5 + chain * 0.4);
+    if (nV) {
+      if (chain > 1) { for (let i = 0; i < Math.min(chain - 1, 4); i++) setTimeout(() => spawnFirework(chain), i * 220); boom(chain); }
+      if (seen) hitUntil = performance.now() + HIT * 1000;
+      pop((xV ? '追い消し! ' : '') + (chain > 1 ? chain + '連鎖! ' : '') + '+' + pts);
+      if (ms.size) chainSnd(chain, nV);
+      if (xV) joinSnd(xV);
+      if (chain > 1) stopT = Math.max(stopT, 0.5 + chain * 0.4);
+    }
     clearing = true;
     ui();
   }
