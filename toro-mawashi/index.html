@@ -62,6 +62,12 @@ button.ic{flex:none;display:flex;align-items:center;justify-content:center;width
 #pop.go{animation:up 1s ease-out}
 #streak{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 60px);z-index:2;pointer-events:none;padding:3px 14px;border-radius:999px;background:linear-gradient(180deg,rgba(255,190,100,.95),rgba(240,120,40,.95));color:#3a1406;font:700 15px/1.3 "Kaisei Decol",serif;box-shadow:0 0 18px rgba(255,150,60,.6);white-space:nowrap}
 #streak[hidden]{display:none}
+#fuel{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 62px);z-index:2;pointer-events:none;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--acc);letter-spacing:.1em}
+#fuel i{display:block;width:120px;height:9px;border-radius:999px;background:rgba(20,10,4,.75);border:1px solid var(--line);overflow:hidden}
+#fuel b{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff7a2e,#ffd27a);box-shadow:0 0 10px rgba(255,160,60,.7);transition:width .1s linear}
+#fuel.low b{background:linear-gradient(90deg,#c8321e,#ff6a4a);animation:blink .5s infinite alternate}
+@keyframes blink{to{opacity:.45}}
+body.titling #fuel{display:none}
 #streak.bump{animation:bump .3s ease-out}
 @keyframes bump{40%{transform:translateX(-50%) scale(1.18)}}
 @keyframes up{0%{opacity:0;transform:translateY(12px) scale(.85)}15%{opacity:1;transform:scale(1.06)}25%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
@@ -149,6 +155,7 @@ body.titling .bar,body.titling .raise{display:none}
 <button id="level" class="raise lv" aria-label="上の段を回して均す"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9c2.5-2 5.5 2 8 0s5.5 2 8 0M4 15h16"/></svg><span>ならす</span></button>
 <button id="raise" class="raise" aria-label="押している間せり上げ"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg><span>せり上げ</span></button>
 <div id="streak" hidden></div>
+<div id="fuel"><span>灯油</span><i><b id="fuelB"></b></i></div>
 <div id="pop"></div>
 <div id="set" class="ov" hidden><div class="card sheet">
   <h3>操作の設定<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">一時停止中</small></h3>
@@ -186,6 +193,7 @@ body.titling .bar,body.titling .raise{display:none}
     <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに、回した段のパネルを足すと<b>追い消し</b>（1つの塊に3回まで）。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
+    <li>段を回すと<b>灯油</b>が減り、パネルを消すと戻ります。灯油が少ないと段が重くなります。ムダに回さず、狙って消すのがコツ。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
   </ul>
   <h3>ボタン</h3>
@@ -408,7 +416,7 @@ scene.add(topRing);
 // ---- 盤面 ----
 let g = [], nextRow = [], rise = 0, score = 0, best = 0, cleared = 0, level = 1, chain = 1;
 let over = true, grace = 0, stopT = 0, raising = false, rowDrag = null, snap = null, preview = new Set();
-const RKEY = 'toro-mawashi-ranking-v7';
+const RKEY = 'toro-mawashi-ranking-v8';
 let ranking = [];
 try {
   const list = JSON.parse(localStorage.getItem(RKEY) || '[]');
@@ -471,7 +479,7 @@ function newGame() {
   }
   nextRow = makeRow((c, col) => g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
   rise = 0; score = 0; cleared = 0; level = 1; chain = 1; grace = 0; stopT = 0; rowDrag = null; snap = null; preview = new Set();
-  over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; resetSt(); streak = 0; judges = []; streakUI(false); runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; resetSt(); fuel = FUEL_MAX; fuelUI(); streak = 0; judges = []; streakUI(false); runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   $('title').hidden = true; $('end').hidden = true;
   document.body.classList.remove('titling');
   ui();
@@ -496,6 +504,14 @@ let streak = 0, judges = [];
 let pst = {};
 const resetSt = () => { pst = {dist: 0, rel: 0, cat: 0, drp: 0, evD: 0, evC: 0, evJ: 0, ptD: 0, ptC: 0, ptJ: 0, lv: 0, rs: 0}; };
 resetSt();
+// 灯油：段を回すと減り、パネルを消すと戻る。時間でも少しずつ回復。少ないと段が重くなる（ムダ回しだけが重くなる）
+const FUEL_MAX = 30, FUEL_REGEN = 2, FUEL_LOW = 10;
+let fuel = FUEL_MAX;
+function fuelUI() {
+  const el = $('fuelB'); if (!el) return;
+  el.style.width = (fuel / FUEL_MAX * 100).toFixed(1) + '%';
+  $('fuel').classList.toggle('low', fuel < FUEL_LOW * 0.6);
+}
 const streakMult = () => 1;
 function streakUI(bump) {
   const el = $('streak');
@@ -668,6 +684,7 @@ const spinOff = r => {
 };
 function step(dt) {
   playSec += dt;
+  fuel = Math.min(FUEL_MAX, fuel + FUEL_REGEN * dt); fuelUI();
   timerUI();
   if (playSec >= TIME) { timeUp = true; return gameOver(); }
   if (spin) {
@@ -720,6 +737,7 @@ function step(dt) {
     if (chain > maxChain) maxChain = chain;
     const pts = nV ? Math.round((Math.round(10 * nV * nV * nV / 9) * chain + xV * 60 * chain) * streakMult()) : 0;
     if (nV) {
+      fuel = Math.min(FUEL_MAX, fuel + nV);
       const pj = xV * 60 * chain, pb = pts - pj;
       if (xV) { pst.evJ++; pst.ptJ += pj; }
       if (ms.size) { if (chain > 1) { pst.evC++; pst.ptC += pb; } else { pst.evD++; pst.ptD += pb; } }
@@ -1062,7 +1080,11 @@ function rowUpdate(p) {
   preview = magAt(k);
   const sm = x => x * x * (3 - 2 * x);
   const slope = p.mv && slow ? HEAVY + (1 - HEAVY) * sm(Math.min(1, Math.abs(p.off - k) / ZONE)) : 1;
-  p.off += dRaw * slope;
+  // 灯油が少ないほど重く回る。実際に回した分だけ灯油を使う
+  const fuelF = 0.15 + 0.85 * Math.min(1, fuel / FUEL_LOW);
+  const mv = dRaw * slope * fuelF;
+  p.off += mv;
+  fuel = Math.max(0, fuel - Math.abs(mv));
   const k2 = Math.round(p.off);
   if (k2 !== k) { k = k2; preview = magAt(k); }
   const mag = p.mv && slow;
