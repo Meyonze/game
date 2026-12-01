@@ -177,7 +177,7 @@ body.titling .bar,body.titling .raise{display:none}
 <div id="help" class="ov" hidden><div class="card sheet help">
   <h3>あそびかた</h3>
   <ul>
-    <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に4つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
+    <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
@@ -189,10 +189,10 @@ body.titling .bar,body.titling .raise{display:none}
   <h3>得点</h3>
   <p>一度にたくさん消すほど大きく伸びます。連鎖すると連鎖数倍。</p>
   <table class="pts"><tbody>
+    <tr><td>3枚</td><td>30点</td></tr>
     <tr><td>4枚</td><td>71点</td></tr>
     <tr><td>5枚</td><td>139点</td></tr>
     <tr><td>6枚</td><td>240点</td></tr>
-    <tr><td>8枚</td><td>569点</td></tr>
     <tr><td>追い消し</td><td>1枚ごと +60点</td></tr>
   </tbody></table>
   <div class="row" style="margin-top:18px"><button id="howOk" class="pri">閉じる</button></div>
@@ -501,8 +501,6 @@ function rotate(grid, r, k) {
   const row = grid[r].slice();
   for (let c = 0; c < N; c++) grid[r][((c + k) % N + N) % N] = row[c];
 }
-// そろえる数。3つだと、どこで止めても何かがそろってしまい狙う意味が薄いので4つ
-const MATCH = 4;
 // 横はぐるっと一周つながっている。縦は普通
 function lines(grid, ok) {
   const out = new Set();
@@ -518,7 +516,7 @@ function lines(grid, ok) {
     while (i < N) {
       const st = (s + i) % N; let n = 1;
       while (n < N && cs[(st + n) % N] === cs[st]) n++;
-      if (cs[st] >= 0 && n >= MATCH) for (let j = 0; j < n; j++) out.add(grid[r][(st + j) % N]);
+      if (cs[st] >= 0 && n >= 3) for (let j = 0; j < n; j++) out.add(grid[r][(st + j) % N]);
       i += n;
     }
   }
@@ -527,7 +525,7 @@ function lines(grid, ok) {
     while (r < ROWS) {
       const t = get(r, c); let n = 1;
       while (t && r + n < ROWS && get(r + n, c) && get(r + n, c).col === t.col) n++;
-      if (t && n >= MATCH) for (let i = 0; i < n; i++) out.add(grid[r + i][c]);
+      if (t && n >= 3) for (let i = 0; i < n; i++) out.add(grid[r + i][c]);
       r += n;
     }
   }
