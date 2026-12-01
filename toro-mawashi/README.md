@@ -18,6 +18,7 @@ Meyonze Games の一部として https://meyonze.github.io/game/toro-mawashi/ �
 - 4枚以上まとめて消すと、3枚を超えた1枚ごとに +30点
 - 追い消し：足した1枚ごとに +60点 × 連鎖数
 - 得点・連鎖・レベルになるのは見えている側で消えた分だけ（裏側で消えても0点）
+- 回して何も消えず何も落ちなかったら空振りで、残り時間が1.5秒減る
 
 ランキングはこのブラウザの localStorage（`toro-mawashi-ranking-v2`）に TOP 10 を保存。
 
