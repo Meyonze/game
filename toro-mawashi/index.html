@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>灯籠まわし — 夏祭りの回転パズル</title>
+<meta name="description" content="灯籠まわし — 段ごとに回る夏祭りの回り灯籠。まわして、そろえて、夜空に花火。">
+<meta name="theme-color" content="#15123c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Kaisei+Decol:wght@700&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 夏祭りの夜。にぎやかだけど品のある縁日
+IDEA: 縁日の真ん中に立つ、段ごとに回る大きな回り灯籠
+PICTURE: 夜空・遠くの山並み・提灯の連なりを背に、光る灯籠の塔
+COLOUR and TYPE: 藍の夜空、灯りの橙と金、木の焦げ茶。数字はKaisei Decol、本文はZen Kaku Gothic New
+LAYOUT: 上に木札のスコアとレベル、中央に塔、片方の下隅に提灯のボタン
+*/
+:root{color-scheme:dark;--ink:#f6eee2;--mute:#b3a7bd;--acc:#f6c25b;--hot:#ff8a3d;--wood:#2a160c;--wood2:#160a05;--card:#17132e;--line:rgba(246,194,91,.32)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;user-select:none;-webkit-user-select:none;
+  background:
+   radial-gradient(1px 1px at 12% 9%,#fff8,transparent),radial-gradient(1px 1px at 27% 21%,#fff6,transparent),radial-gradient(1.5px 1.5px at 44% 6%,#fff9,transparent),
+   radial-gradient(1px 1px at 63% 15%,#fff7,transparent),radial-gradient(1px 1px at 81% 8%,#fff8,transparent),radial-gradient(1.5px 1.5px at 92% 24%,#fff6,transparent),
+   radial-gradient(1px 1px at 6% 31%,#fff5,transparent),radial-gradient(1px 1px at 55% 30%,#fff5,transparent),radial-gradient(1px 1px at 35% 38%,#fff4,transparent),
+   linear-gradient(180deg,#080a24 0%,#15123c 38%,#3a1f48 70%,#7a3440 92%,#9a4636 100%)}
+#scene{position:fixed;inset:0;pointer-events:none;z-index:0}
+#scene svg{position:absolute;left:0;bottom:0;width:100%;height:46%}
+#scene .moon{position:absolute;top:13%;left:10%;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 40% 38%,#fffbe8,#f4e2b0 62%,#e8c98a);box-shadow:0 0 40px 12px rgba(255,236,190,.22),0 0 120px 40px rgba(255,220,160,.08)}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;z-index:1}
+.bar{position:fixed;left:0;right:0;display:flex;gap:10px;padding:10px max(14px,env(safe-area-inset-left)) 10px max(14px,env(safe-area-inset-right));pointer-events:none;z-index:2}
+.top{top:0;padding-top:max(10px,env(safe-area-inset-top));justify-content:space-between;align-items:flex-start}
+.stat{display:flex;flex-direction:column;min-width:96px;padding:6px 12px 7px;border-radius:12px;background:linear-gradient(180deg,rgba(42,22,12,.88),rgba(22,10,5,.88));border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,220,160,.12)}
+.stat.r{align-items:flex-end}
+.stat span{font-size:12px;color:var(--acc);letter-spacing:.12em}
+.stat b{font:700 28px/1.1 "Kaisei Decol",serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff3dc;text-shadow:0 0 14px rgba(255,170,90,.35)}
+.stat small{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+#ch{color:var(--hot)}
+button{pointer-events:auto;font:inherit;font-weight:700;font-size:16px;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(42,22,12,.9),rgba(22,10,5,.9));color:var(--ink);cursor:pointer;flex:1;max-width:190px;white-space:nowrap;touch-action:none}
+button:active,button.on{transform:scale(.96)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:linear-gradient(180deg,#ffd98a,#f2a446);color:#3a1a06;border-color:#ffe2a8;box-shadow:0 4px 0 #a0561c,0 10px 24px rgba(255,140,60,.35)}
+button.pri:active{box-shadow:0 2px 0 #a0561c}
+.tools{display:flex;gap:8px;padding-top:4px}
+button.ic{flex:none;display:flex;align-items:center;justify-content:center;width:44px;min-height:44px;padding:0;border-radius:50%;color:var(--acc)}
+/* 提灯のボタン */
+.raise{position:fixed;bottom:max(18px,calc(env(safe-area-inset-bottom) + 8px));left:max(14px,env(safe-area-inset-left));width:66px;height:70px;min-height:0;max-width:none;flex:none;padding:0;border-radius:46% / 40%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:11px;z-index:2;color:#4a1c06;border:0;
+  background:radial-gradient(circle at 50% 42%,#fff1c8 0%,#ffbf6a 38%,#f07a32 78%,#b8401a 100%);
+  box-shadow:inset 0 7px 0 -2px #2a1208,inset 0 -7px 0 -2px #2a1208,0 0 22px rgba(255,140,60,.55),0 0 60px rgba(255,120,40,.2)}
+.raise::before{content:"";position:absolute;inset:8px 0;background:repeating-linear-gradient(180deg,transparent 0 8px,rgba(90,30,8,.22) 8px 9px);border-radius:inherit;pointer-events:none}
+.raise.on,.raise:active{filter:brightness(1.18);box-shadow:inset 0 7px 0 -2px #2a1208,inset 0 -7px 0 -2px #2a1208,0 0 34px rgba(255,170,80,.9),0 0 80px rgba(255,120,40,.4)}
+.raise.r{left:auto;right:max(14px,env(safe-area-inset-right))}
+.raise span{line-height:1.1;position:relative}
+.raise svg{position:relative}
+.raise.lv{bottom:max(98px,calc(env(safe-area-inset-bottom) + 88px));width:56px;height:60px;margin-left:5px;background:radial-gradient(circle at 50% 42%,#fff6dc 0%,#ffd98a 40%,#e8a040 80%,#9a5a1a 100%)}
+.raise.lv.r{margin-left:0;margin-right:5px}
+.raise:disabled{opacity:.4}
+#pop{position:fixed;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 84px);text-align:center;font:700 32px/1.2 "Kaisei Decol",serif;pointer-events:none;opacity:0;z-index:2;
+  background:linear-gradient(180deg,#fff6d8,#ffc25e 55%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(255,150,60,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+#pop.go{animation:up 1s ease-out}
+@keyframes up{0%{opacity:0;transform:translateY(12px) scale(.85)}15%{opacity:1;transform:scale(1.06)}25%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
+.ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,6,20,.62);z-index:3;padding:16px}
+.ov[hidden]{display:none}
+#set{place-items:end center;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.card{background:linear-gradient(180deg,#1d1838,#120f26);border:1px solid var(--line);border-radius:20px;padding:24px;text-align:center;width:min(380px,100%);box-shadow:0 20px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,220,160,.08);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.card h2{margin:0 0 6px;font:700 38px/1.1 "Kaisei Decol",serif;color:#fff1d6}
+.card .big{font:700 50px/1.1 "Kaisei Decol",serif;color:var(--acc);font-variant-numeric:tabular-nums;text-shadow:0 0 20px rgba(255,170,80,.4)}
+.card p{margin:4px 0 18px;color:var(--mute)}
+.card ul{text-align:left;margin:10px 0 20px;padding-left:1.2em;font-size:15px}
+.card li{margin:5px 0}
+.row{display:flex;gap:10px;justify-content:center}
+.sheet{text-align:left;width:min(420px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;overflow-x:hidden}
+.sheet h3{margin:0 0 14px;font-size:20px;color:#fff1d6}
+.sheet label{display:flex;justify-content:space-between;font-weight:700;margin-top:10px}
+.sheet output{color:var(--acc);font-variant-numeric:tabular-nums}
+.sheet .row{margin-top:20px}
+.sw{display:flex;align-items:center;justify-content:space-between;font-weight:700;margin-top:14px;min-height:44px}.sw input{width:22px;height:22px;accent-color:var(--acc)}
+.skin{margin-top:14px}.skin span{font-weight:700}.seg{display:flex;gap:6px;margin-top:8px}.seg button{flex:1;min-height:44px;font-size:14px;border-radius:12px}.seg button.on{background:linear-gradient(180deg,#ffd98a,#f2a446);color:#3a1a06;border-color:#ffe2a8}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+/* タイトル画面 */
+body.titling .bar,body.titling .raise{display:none}
+#title{background:linear-gradient(180deg,rgba(6,6,24,.78) 0%,rgba(6,6,24,.15) 34%,rgba(6,6,24,0) 52%,rgba(6,6,24,.55) 74%,rgba(6,6,24,.9) 100%);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(28px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom))}
+#title[hidden]{display:none}
+.tbox{text-align:center;animation:fade 1.2s ease-out}
+.kicker{margin:0;font-size:13px;letter-spacing:.4em;color:var(--acc);padding-left:.4em}
+.logo{margin:6px 0 0;font:400 clamp(56px,17vw,92px)/1 "Yuji Syuku","Kaisei Decol",serif;color:#fff4dc;letter-spacing:.04em;text-shadow:0 0 18px rgba(255,170,80,.7),0 0 50px rgba(255,120,40,.45),0 3px 0 #6a2a0c}
+.logo span{display:block;font-size:.62em;margin-top:.08em;letter-spacing:.3em;padding-left:.3em}
+.romaji{margin:10px 0 0;font:700 12px/1 "Kaisei Decol",serif;letter-spacing:.5em;color:#d9b98a;padding-left:.5em}
+.tag{margin:14px 0 0;font-size:15px;color:#f1e2cc;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.tbtns{width:min(340px,100%);display:flex;flex-direction:column;gap:10px;animation:fade 1.6s ease-out}
+.tbtns button{max-width:none;width:100%}
+.tbtns .big{min-height:60px;font-size:20px;letter-spacing:.2em}
+.back{align-self:center;margin-top:4px;color:var(--mute);font-size:13px;text-decoration:none;padding:10px}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+/* あそびかた */
+.help h3{margin:18px 0 6px;font-size:16px;color:var(--acc)}
+.help h3:first-of-type{margin-top:4px}
+.help p,.help li{font-size:14.5px;line-height:1.65;color:#ece2d4}
+.help ul{margin:0;padding-left:1.15em}
+.help p{margin:0}
+.pts{width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:14px}
+.pts td{padding:8px 6px;border-bottom:1px solid rgba(246,194,91,.16);vertical-align:top}
+.pts td:last-child{text-align:right;font:700 14px "Kaisei Decol",serif;color:#fff1d6}
+.note{font-size:13px!important;color:var(--mute)!important;margin-top:6px!important}
+/* ランキング・結果 */
+.rank{list-style:none;margin:8px 0 0;padding:0;text-align:left}
+.rank li{display:grid;grid-template-columns:2.2em 1fr auto;align-items:center;gap:8px;min-height:40px;padding:4px 10px;border-bottom:1px solid rgba(246,194,91,.14);border-radius:8px}
+.rank .pl{font:700 15px "Kaisei Decol",serif;color:var(--mute)}
+.rank li:nth-child(1) .pl{color:#ffd36a}.rank li:nth-child(2) .pl{color:#d8dde6}.rank li:nth-child(3) .pl{color:#e0a070}
+.rank b{font:700 20px "Kaisei Decol",serif;font-variant-numeric:tabular-nums;color:#fff1d6}
+.rank small{font-size:12px;color:var(--mute);text-align:right;line-height:1.3;white-space:nowrap}
+.rank li.me{background:rgba(255,170,80,.18);outline:1px solid rgba(255,190,110,.5)}
+.rank .empty{display:block;text-align:center;color:var(--mute);padding:18px 0;border:0}
+.badge{display:inline-block;margin:6px 0 2px;padding:3px 12px;border-radius:999px;background:rgba(255,170,80,.2);color:#ffd89a;font-size:13px;font-weight:700}
+.meta{display:flex;justify-content:center;gap:16px;margin:8px 0 4px;font-size:13px;color:var(--mute)}
+.meta b{display:block;font:700 18px "Kaisei Decol",serif;color:#fff1d6}
+.res{max-height:calc(100dvh - 32px);overflow:auto}
+.res .rank li{min-height:34px}
+.res .rank b{font-size:17px}
+@media(prefers-reduced-motion:reduce){.card{animation:none}#pop.go{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div id="scene"><div class="moon"></div><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><radialGradient id="lg"><stop offset="0" stop-color="#ffd08a"/><stop offset=".5" stop-color="#ff8a3d" stop-opacity=".7"/><stop offset="1" stop-color="#ff6a2a" stop-opacity="0"/></radialGradient></defs>
+<path d="M0 150 Q60 110 120 135 T240 120 T400 140 V300 H0Z" fill="#2a1840" opacity=".85"/>
+<path d="M0 190 Q80 160 150 182 T290 170 T400 185 V300 H0Z" fill="#1d1230"/>
+<polyline points="-10.0,89.0 6.8,98.7 23.6,107.6 40.4,115.1 57.2,120.6 74.0,123.5 90.8,123.5 107.6,120.5 124.4,114.5 141.2,105.8 158.0,94.8 174.8,82.0 191.6,68.1 208.4,112.1 225.2,118.1 242.0,123.4 258.8,127.6 275.6,130.4 292.4,131.4 309.2,130.6 326.0,127.9 342.8,123.4 359.6,117.4 376.4,110.0 393.2,101.7 410.0,93.0" fill="none" stroke="#1a0c08" stroke-width="1" opacity=".85"/>
+<g><circle cx="-10.0" cy="92.0" r="9" fill="url(#lg)"/><ellipse cx="-10.0" cy="93.0" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="6.8" cy="101.7" r="9" fill="url(#lg)"/><ellipse cx="6.8" cy="102.7" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="23.6" cy="110.6" r="9" fill="url(#lg)"/><ellipse cx="23.6" cy="111.6" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="40.4" cy="118.1" r="9" fill="url(#lg)"/><ellipse cx="40.4" cy="119.1" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="57.2" cy="123.6" r="9" fill="url(#lg)"/><ellipse cx="57.2" cy="124.6" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="74.0" cy="126.5" r="9" fill="url(#lg)"/><ellipse cx="74.0" cy="127.5" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="90.8" cy="126.5" r="9" fill="url(#lg)"/><ellipse cx="90.8" cy="127.5" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="107.6" cy="123.5" r="9" fill="url(#lg)"/><ellipse cx="107.6" cy="124.5" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="124.4" cy="117.5" r="9" fill="url(#lg)"/><ellipse cx="124.4" cy="118.5" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="141.2" cy="108.8" r="9" fill="url(#lg)"/><ellipse cx="141.2" cy="109.8" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="158.0" cy="97.8" r="9" fill="url(#lg)"/><ellipse cx="158.0" cy="98.8" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="174.8" cy="85.0" r="9" fill="url(#lg)"/><ellipse cx="174.8" cy="86.0" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="191.6" cy="71.1" r="9" fill="url(#lg)"/><ellipse cx="191.6" cy="72.1" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="208.4" cy="115.1" r="9" fill="url(#lg)"/><ellipse cx="208.4" cy="116.1" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="225.2" cy="121.1" r="9" fill="url(#lg)"/><ellipse cx="225.2" cy="122.1" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="242.0" cy="126.4" r="9" fill="url(#lg)"/><ellipse cx="242.0" cy="127.4" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="258.8" cy="130.6" r="9" fill="url(#lg)"/><ellipse cx="258.8" cy="131.6" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="275.6" cy="133.4" r="9" fill="url(#lg)"/><ellipse cx="275.6" cy="134.4" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="292.4" cy="134.4" r="9" fill="url(#lg)"/><ellipse cx="292.4" cy="135.4" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="309.2" cy="133.6" r="9" fill="url(#lg)"/><ellipse cx="309.2" cy="134.6" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="326.0" cy="130.9" r="9" fill="url(#lg)"/><ellipse cx="326.0" cy="131.9" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="342.8" cy="126.4" r="9" fill="url(#lg)"/><ellipse cx="342.8" cy="127.4" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="359.6" cy="120.4" r="9" fill="url(#lg)"/><ellipse cx="359.6" cy="121.4" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="376.4" cy="113.0" r="9" fill="url(#lg)"/><ellipse cx="376.4" cy="114.0" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="393.2" cy="104.7" r="9" fill="url(#lg)"/><ellipse cx="393.2" cy="105.7" rx="2.6" ry="3.2" fill="#ffb15a"/><circle cx="410.0" cy="96.0" r="9" fill="url(#lg)"/><ellipse cx="410.0" cy="97.0" rx="2.6" ry="3.2" fill="#ffb15a"/></g>
+</svg></div>
+<canvas id="c"></canvas>
+<header class="bar top">
+  <div class="stat"><span>スコア</span><b id="sc">0</b><small id="best"></small></div>
+  <div class="tools">
+    <button id="newb" class="ic" aria-label="最初から"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg></button>
+    <button id="setb" class="ic" aria-label="操作の設定"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  </div>
+  <div class="stat r"><span>レベル</span><b id="lv">1</b><small id="ch"></small></div>
+</header>
+<button id="level" class="raise lv" aria-label="上の段を回して均す"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9c2.5-2 5.5 2 8 0s5.5 2 8 0M4 15h16"/></svg><span>ならす</span></button>
+<button id="raise" class="raise" aria-label="押している間せり上げ"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg><span>せり上げ</span></button>
+<div id="pop"></div>
+<div id="set" class="ov" hidden><div class="card sheet">
+  <h3>操作の設定<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">一時停止中</small></h3>
+  <label for="sTurn">段の回転の重さ <output id="oTurn"></output></label>
+  <input id="sTurn" type="range" min="0.5" max="2.5" step="0.1">
+  <div class="ends"><span>軽い</span><span>重い</span></div>
+  <label for="sAuto">自動回転の速さ <output id="oAuto"></output></label>
+  <input id="sAuto" type="range" min="0" max="10" step="1">
+  <div class="ends"><span>止める</span><span>速い</span></div>
+  <label for="sOrb">手で回すときの速さ <output id="oOrb"></output></label>
+  <input id="sOrb" type="range" min="3" max="20" step="1">
+  <div class="ends"><span>遅い</span><span>速い</span></div>
+  <label class="sw" for="sSnd">効果音 <input id="sSnd" type="checkbox"></label>
+  <div class="skin"><span>せり上げボタンの位置</span><div class="seg" id="sSide"><button data-v="l">左下</button><button data-v="r">右下</button></div></div>
+  <div class="skin"><span>パネルのデザイン</span><div class="seg" id="sSkin"><button data-v="0">組子格子</button><button data-v="1">提灯</button><button data-v="2">行灯</button></div></div>
+  <div class="row"><button id="sDef">初期値に戻す</button><button id="sOk" class="pri">閉じる</button></div>
+  <div class="row" style="margin-top:10px"><button id="sTitle">タイトルへ戻る</button></div>
+</div></div>
+<div id="title" class="ov">
+  <div class="tbox">
+    <p class="kicker">夏祭りの回転パズル</p>
+    <h1 class="logo">灯籠<span>まわし</span></h1>
+    <p class="romaji">TŌRŌ MAWASHI</p>
+    <p class="tag">まわして、そろえて、夜空に花火。</p>
+  </div>
+  <div class="tbtns">
+    <button id="go" class="pri big">はじめる</button>
+    <div class="row"><button id="howb">あそびかた</button><button id="rankb">ランキング</button></div>
+    <a class="back" href="../">← MEYONZE GAMES</a>
+  </div>
+</div>
+<div id="help" class="ov" hidden><div class="card sheet help">
+  <h3>あそびかた</h3>
+  <ul>
+    <li>塔の段を<b>左右になぞる</b>と、ダイヤル錠のようにその段だけ回ります。</li>
+    <li>同じ色が<b>縦か横に3つ以上</b>並ぶと消えます。横は塔をぐるっと一周つながっています。</li>
+    <li>見えている側でそろう位置に来ると、段が<b>カチッ</b>と止まってすぐ消えます。下が空いている位置でも止まり、パネルがストンと落ちます。</li>
+  </ul>
+  <h3>連鎖と追い消し</h3>
+  <ul>
+    <li>消えたあとに落ちてきたパネルでまたそろうと<b>連鎖</b>。2連鎖以上で花火が上がります。</li>
+    <li>消えている最中のパネルに、上か下の段を回して同じ色を縦に足すと<b>追い消し</b>。足すたびに消える時間が延びて、さらに足せます。</li>
+  </ul>
+  <h3>せり上がりとおしまい</h3>
+  <ul>
+    <li>塔は床から少しずつせり上がります。段を回したぶんも、わずかに押し上がります。</li>
+    <li>一番上の段が埋まったまま<b>3秒</b>たつとおしまいです（枠が赤く光ります）。消えている最中と連鎖の直後は、せり上がりが止まります。</li>
+    <li>パネルを45枚消すごとにレベルが上がり、せり上がりが速くなります。</li>
+  </ul>
+  <h3>ボタンと操作</h3>
+  <ul>
+    <li><b>せり上げ</b>：押している間、塔を早送りでせり上げます。</li>
+    <li><b>ならす</b>：でこぼこになった上の方の段をぐるっと回して、列の高さをそろえます。</li>
+    <li>塔の外側をなぞると視点が回ります。塔は自動でもゆっくり回っています。</li>
+    <li>画面上の設定ボタンを開いている間は一時停止します。↻ボタンで最初からやり直せます。</li>
+  </ul>
+  <h3>得点</h3>
+  <table class="pts"><tbody>
+    <tr><td>パネルを消す</td><td>1枚 10点 × 連鎖数²</td></tr>
+    <tr><td>4枚以上まとめて消す</td><td>3枚を超えた1枚ごと +30点</td></tr>
+    <tr><td>追い消し</td><td>足した1枚ごと +60点 × 連鎖数</td></tr>
+    <tr><td>連鎖の倍率</td><td>2連鎖 ×4<br>3連鎖 ×9<br>4連鎖 ×16</td></tr>
+  </tbody></table>
+  <p class="note">例：3枚消しの2連鎖目は 3×10×4 ＝ 120点。5枚消しなら 5×10×1＋2×30 ＝ 110点。</p>
+  <div class="row" style="margin-top:18px"><button id="howOk" class="pri">閉じる</button></div>
+</div></div>
+<div id="rankv" class="ov" hidden><div class="card sheet">
+  <h3>ランキング<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">このブラウザのTOP 10</small></h3>
+  <ol class="rank" id="rankList"></ol>
+  <div class="row" style="margin-top:18px"><button id="rankOk" class="pri">閉じる</button></div>
+</div></div>
+<div id="end" class="ov" hidden><div class="card res">
+  <h2>おしまい</h2>
+  <div class="big" id="fs">0</div>
+  <span class="badge" id="fr"></span>
+  <div class="meta"><span>最大連鎖<b id="fc">0</b></span><span>レベル<b id="fl">1</b></span><span>時間<b id="ft">0:00</b></span></div>
+  <ol class="rank" id="endRank"></ol>
+  <div class="row" style="margin-top:16px"><button id="toTitle">タイトルへ</button><button id="again" class="pri">もう一度</button></div>
+</div></div>
+
+<script src="vendor/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const C = $('c');
+const N = 18, ROWS = 16, RAD = 2.3, RH = 0.74, STEP = Math.PI * 2 / N, FILL = 10;
+const HEX = [0xff4d5e, 0xffc23d, 0x2fd47a, 0x3a8bff, 0xb35cff, 0xe6ebf2];
+const SPIN = 0.012, DWELL = 0.06, HIT = 0.14, JOIN = 0.34;
+let hitUntil = 0;
+const rnd = () => Math.floor(Math.random() * HEX.length);
+
+// ---- three.js ----
+const R = new THREE.WebGLRenderer({canvas: C, antialias: true, alpha: true});
+R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+R.localClippingEnabled = true;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x1c1645, 10, 30);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+scene.add(cam);
+scene.add(new THREE.AmbientLight(0xffffff, 0.18));
+scene.add(new THREE.HemisphereLight(0x8a7ad0, 0x2a1408, 0.3));
+const dl = new THREE.DirectionalLight(0xffd8b0, 0.35);
+dl.position.set(-3, 5, 4);
+cam.add(dl);
+const floorClip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)];
+
+const DS = THREE.DoubleSide;
+const st = o => new THREE.MeshStandardMaterial(Object.assign({clippingPlanes: floorClip, side: DS, roughness: 0.6, metalness: 0.05}, o));
+const LCOL = ['#ff4a2e', '#ffbf2e', '#5fd46a', '#3f9cff', '#c46bff', '#fff0d2'];
+// 和紙の質感と灯りのにじみ
+const TS = 256;
+function paper(x, col) {
+  x.fillStyle = col; x.fillRect(0, 0, TS, TS);
+  const gr = x.createRadialGradient(TS / 2, TS * 0.55, TS * 0.05, TS / 2, TS / 2, TS * 0.72);
+  gr.addColorStop(0, 'rgba(255,250,235,.55)'); gr.addColorStop(0.45, 'rgba(255,240,210,.12)'); gr.addColorStop(1, 'rgba(40,10,0,.55)');
+  x.fillStyle = gr; x.fillRect(0, 0, TS, TS);
+  for (let i = 0; i < 260; i++) {
+    x.strokeStyle = 'rgba(255,255,255,' + (0.03 + Math.random() * 0.06) + ')'; x.lineWidth = 0.6 + Math.random();
+    const px = Math.random() * TS, py = Math.random() * TS, an = Math.random() * 6.28, l = 6 + Math.random() * 22;
+    x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(an + 0.5) * l / 2, py + Math.sin(an + 0.5) * l / 2, px + Math.cos(an) * l, py + Math.sin(an) * l); x.stroke();
+  }
+  for (let i = 0; i < 900; i++) { x.fillStyle = 'rgba(0,0,0,' + Math.random() * 0.05 + ')'; x.fillRect(Math.random() * TS, Math.random() * TS, 1.5, 1.5); }
+}
+const WOOD = '#2a1608', WOOD2 = '#4a2a12';
+function frameW(x, w) {
+  x.fillStyle = WOOD; x.fillRect(0, 0, TS, w); x.fillRect(0, TS - w, TS, w); x.fillRect(0, 0, w, TS); x.fillRect(TS - w, 0, w, TS);
+  x.fillStyle = WOOD2; x.fillRect(w * 0.25, w * 0.25, TS - w * 0.5, w * 0.18); x.fillRect(w * 0.25, w * 0.25, w * 0.18, TS - w * 0.5);
+}
+function brassW(x, w) {
+  x.fillStyle = '#c9a050';
+  [[0, 0, 1, 1], [TS, 0, -1, 1], [0, TS, 1, -1], [TS, TS, -1, -1]].forEach(([cx, cy, sx, sy]) => {
+    x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + sx * w * 1.9, cy); x.lineTo(cx + sx * w * 1.1, cy + sy * w * 0.6); x.lineTo(cx + sx * w * 0.6, cy + sy * w * 1.1); x.lineTo(cx, cy + sy * w * 1.9); x.closePath(); x.fill();
+    x.fillStyle = '#7a5a20'; x.beginPath(); x.arc(cx + sx * w * 0.6, cy + sy * w * 0.6, w * 0.16, 0, 7); x.fill(); x.fillStyle = '#c9a050';
+  });
+}
+function makeTex(v, k) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = TS;
+  const x = cv.getContext('2d');
+  paper(x, LCOL[k]);
+  if (v === 0) { x.fillStyle = WOOD; x.fillRect(TS / 2 - 4, 0, 8, TS); x.fillRect(0, TS / 2 - 4, TS, 8); frameW(x, 14); }
+  if (v === 1) {
+    x.strokeStyle = 'rgba(40,10,0,.55)'; x.lineWidth = 3;
+    for (let i = 1; i < 7; i++) { const y = i / 7 * TS; x.beginPath(); x.moveTo(0, y); x.lineTo(TS, y); x.stroke(); }
+    x.fillStyle = '#120806'; x.fillRect(0, 0, TS, 22); x.fillRect(0, TS - 22, TS, 22);
+    x.fillStyle = '#c9a050'; x.fillRect(0, 20, TS, 3); x.fillRect(0, TS - 23, TS, 3);
+  }
+  if (v === 2) { frameW(x, 30); brassW(x, 30); }
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+}
+// 扇形パネル（提灯はふっくら膨らませる）。外側の面に正しくテクスチャが貼られるようにUVを付け直す
+function sectorGeo(bulge) {
+  const h = STEP / 2 - 0.01, r1 = RAD - 0.12, r2 = RAD + 0.12, sh = new THREE.Shape(), seg = 10;
+  for (let i = 0; i <= seg; i++) { const t = -h + 2 * h * i / seg; i ? sh.lineTo(r2 * Math.sin(t), r2 * Math.cos(t)) : sh.moveTo(r2 * Math.sin(t), r2 * Math.cos(t)); }
+  for (let i = seg; i >= 0; i--) { const t = -h + 2 * h * i / seg; sh.lineTo(r1 * Math.sin(t), r1 * Math.cos(t)); }
+  sh.closePath();
+  const d = RH - 0.04, geo = new THREE.ExtrudeGeometry(sh, {depth: d, bevelEnabled: false, curveSegments: 1, steps: bulge ? 8 : 1});
+  geo.rotateX(Math.PI / 2); geo.translate(0, d / 2, 0);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), an = Math.atan2(x, z), rr = Math.hypot(x, z);
+    const u = (an + h) / (2 * h), v = (y + d / 2) / d;
+    uv.setXY(i, u, v);
+    if (bulge && rr > RAD) { const k = 1 + 0.05 * Math.sin(Math.PI * v) * (0.6 + 0.4 * Math.sin(Math.PI * u)); pos.setX(i, x * k); pos.setZ(i, z * k); }
+  }
+  uv.needsUpdate = true; pos.needsUpdate = true; geo.computeVertexNormals();
+  return geo;
+}
+const geos = [sectorGeo(false), sectorGeo(true), sectorGeo(false)];
+let panelGeo = geos[0];
+const side = [], cap = [], glow = [], dimS = [], dimC = [];
+const wood = st({color: 0x24120a, roughness: 0.8}), woodDim = st({color: 0x100804, roughness: 0.9});
+const flash = st({color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1});
+const texCache = {};
+let rings = [];
+function applySkin(v) {
+  panelGeo = geos[v];
+  side.length = cap.length = glow.length = dimS.length = dimC.length = 0;
+  for (let k = 0; k < 6; k++) {
+    const t = texCache[v + '-' + k] || (texCache[v + '-' + k] = makeTex(v, k));
+    side.push(st({color: 0x2a1a10, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.95, roughness: 0.9}));
+    glow.push(st({color: 0x2a1a10, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.6, roughness: 0.9}));
+    dimS.push(st({color: 0x100a06, map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.22, roughness: 0.9}));
+    cap.push(wood); dimC.push(woodDim);
+  }
+  rings.forEach(m => { m.visible = v !== 1; });
+  for (const row of g) for (const t of row) if (t) t.m.geometry = panelGeo;
+  nextRow.forEach(t => { t.m.geometry = panelGeo; t.m.material = [dimC[t.col], dimS[t.col]]; });
+}
+const coreTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#140904'; x.fillRect(0, 0, 64, 64);
+  const gr = x.createRadialGradient(32, 34, 2, 32, 32, 34); gr.addColorStop(0, 'rgba(255,150,70,.22)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#060201'; x.fillRect(0, 0, 64, 5); x.fillRect(0, 0, 5, 64); x.fillRect(30, 0, 4, 64); x.fillRect(0, 30, 64, 4);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(N, ROWS); return t;
+})();
+const core = new THREE.Mesh(new THREE.CylinderGeometry(RAD - 0.14, RAD - 0.14, ROWS * RH, 64, 1, true), new THREE.MeshBasicMaterial({map: coreTex, side: THREE.DoubleSide}));
+core.position.y = ROWS * RH / 2;
+scene.add(core);
+const floor = new THREE.Mesh(new THREE.CylinderGeometry(RAD + 1.2, RAD + 1.4, 0.3, 64), new THREE.MeshStandardMaterial({color: 0x3a2416, roughness: 0.9}));
+const halo = new THREE.Mesh(new THREE.TorusGeometry(RAD + 0.5, 0.02, 6, 96), new THREE.MeshBasicMaterial({color: 0x5ad1ff, transparent: true, opacity: 0.45}));
+halo.visible = false;
+const glowTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv);
+})();
+const sprite = (c, s, o) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false})); m.scale.setScalar(s); return m; };
+// 足元の提灯
+for (let i = 0; i < 16; i++) {
+  const a = i / 16 * Math.PI * 2, l = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({color: 0x400a00, emissive: 0xff4a1a, emissiveIntensity: 1}));
+  l.scale.y = 1.25; l.position.set(Math.sin(a) * (RAD + 1.05), 0.3, Math.cos(a) * (RAD + 1.05)); scene.add(l);
+  const sp = sprite(0xff7a3a, 1, 0.45); sp.position.copy(l.position); scene.add(sp);
+}
+// 屋根
+const roof = new THREE.Mesh(new THREE.ConeGeometry(RAD + 0.75, 1.3, 40), new THREE.MeshStandardMaterial({color: 0x2a1a12, roughness: 0.8}));
+roof.position.y = ROWS * RH + 0.2 + 0.65; scene.add(roof);
+const eave = new THREE.Mesh(new THREE.CylinderGeometry(RAD + 0.45, RAD + 0.3, 0.2, 48), new THREE.MeshStandardMaterial({color: 0x1e0f08, roughness: 0.85}));
+eave.position.y = ROWS * RH + 0.1; scene.add(eave);
+const eaveRim = new THREE.Mesh(new THREE.TorusGeometry(RAD + 0.45, 0.035, 6, 96), new THREE.MeshStandardMaterial({color: 0xc9a050, metalness: 0.7, roughness: 0.35}));
+eaveRim.rotation.x = Math.PI / 2; eaveRim.position.y = ROWS * RH + 0.2; scene.add(eaveRim);
+const fin = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshStandardMaterial({color: 0xd4a03a, metalness: 0.8, roughness: 0.3}));
+fin.position.y = ROWS * RH + 0.2 + 1.38; scene.add(fin);
+// 段の間の木の輪（せり上がりと一緒に動く）
+for (let i = -1; i <= ROWS; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(RAD + 0.13, 0.03, 6, 96), st({color: 0x24120a})); m.rotation.x = Math.PI / 2; m.userData.i = i; scene.add(m); rings.push(m); }
+// 昇る灯りと花火
+const orbs = [], fws = [];
+function spawnOrb(x, y, z, col) {
+  if (orbs.length > 140) { const o = orbs.shift(); scene.remove(o); }
+  const s = sprite(col, 0.55, 1); s.position.set(x, y, z); s.userData = {t: 0, vy: 1.2 + Math.random() * 0.8, sx: (Math.random() - 0.5) * 0.4};
+  scene.add(s); orbs.push(s);
+}
+function spawnFirework(ch) {
+  const n = 60 + ch * 30, geo = new THREE.BufferGeometry(), dirs = [];
+  for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, t = Math.random() * 6.28, q = Math.sqrt(1 - u * u); dirs.push(q * Math.cos(t), u, q * Math.sin(t)); }
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Array(n * 3).fill(0), 3));
+  const col = new THREE.Color(LCOL[Math.floor(Math.random() * 6)]).lerp(new THREE.Color(0xffffff), 0.15);
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({color: col, size: 0.45 + ch * 0.03, map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+  const a = camA + Math.PI + (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.6), rr = 4 + Math.random() * 2.5;
+  pts.userData = {dirs, c: [Math.sin(a) * rr, ROWS * RH * 0.75 + Math.random() * 3.5, Math.cos(a) * rr], t: 0, R: 2.2 + Math.min(ch, 8) * 0.45};
+  scene.add(pts); fws.push(pts);
+}
+function updateFx(dt) {
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i], u = o.userData; u.t += dt;
+    o.position.y += u.vy * dt; o.position.x += u.sx * dt;
+    o.material.opacity = Math.max(0, 1 - u.t / 2.6);
+    if (u.t > 2.6) { scene.remove(o); orbs.splice(i, 1); }
+  }
+  for (let i = fws.length - 1; i >= 0; i--) {
+    const p = fws[i], u = p.userData; u.t += dt;
+    const k = Math.min(1, u.t / 1.9), rr = u.R * (1 - (1 - k) ** 3), at = p.geometry.attributes.position;
+    for (let j = 0; j < u.dirs.length / 3; j++) at.setXYZ(j, u.c[0] + u.dirs[j * 3] * rr, u.c[1] + u.dirs[j * 3 + 1] * rr - k * k * 1.4, u.c[2] + u.dirs[j * 3 + 2] * rr);
+    at.needsUpdate = true; p.material.opacity = k < 0.06 ? k / 0.06 : 1 - (k - 0.06) / 0.94;
+    if (k >= 1) { scene.remove(p); p.geometry.dispose(); fws.splice(i, 1); }
+  }
+}
+floor.position.y = -0.09;
+scene.add(floor);
+const capMat = new THREE.MeshBasicMaterial({color: 0xff5a4a, transparent: true, opacity: 0.25});
+const topRing = new THREE.Mesh(new THREE.TorusGeometry(RAD + 0.22, 0.03, 6, 72), capMat);
+topRing.rotation.x = Math.PI / 2;
+topRing.position.y = ROWS * RH;
+scene.add(topRing);
+
+// ---- 盤面 ----
+let g = [], nextRow = [], rise = 0, score = 0, best = 0, cleared = 0, level = 1, chain = 1;
+let over = true, grace = 0, stopT = 0, raising = false, rowDrag = null, snap = null, preview = new Set();
+const RKEY = 'toro-mawashi-ranking-v1';
+let ranking = [];
+try {
+  const list = JSON.parse(localStorage.getItem(RKEY) || '[]');
+  if (Array.isArray(list)) ranking = list.filter(x => x && typeof x.id === 'string' && x.id.length < 60 && Number.isSafeInteger(x.score) && x.score >= 0
+    && Number.isSafeInteger(x.chain) && Number.isSafeInteger(x.level) && Number.isSafeInteger(x.sec) && Number.isSafeInteger(x.at)).sort((a, b) => b.score - a.score).slice(0, 10);
+} catch (e) {}
+best = ranking.length ? ranking[0].score : 0;
+let maxChain = 1, playSec = 0, runId = '';
+const fmtSec = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const fmtDate = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
+function rankHTML(list, meId) {
+  if (!list.length) return '<li class="empty">まだ記録がありません</li>';
+  return list.map((x, i) => '<li class="' + (x.id === meId ? 'me' : '') + '"><span class="pl">' + (i + 1) + '</span><b>' + x.score.toLocaleString() + '</b><small>' + x.chain + '連鎖・Lv' + x.level + '<br>' + fmtSec(x.sec) + '・' + fmtDate(x.at) + '</small></li>').join('');
+}
+function recordRun() {
+  const rec = {id: runId, score, chain: maxChain, level, sec: Math.floor(playSec), at: Date.now()};
+  if (score > 0 && !ranking.some(x => x.id === runId)) {
+    ranking.push(rec); ranking.sort((a, b) => b.score - a.score); ranking = ranking.slice(0, 10);
+    try { localStorage.setItem(RKEY, JSON.stringify(ranking)); } catch (e) {}
+  }
+  best = ranking.length ? ranking[0].score : 0;
+  return ranking.findIndex(x => x.id === runId) + 1;
+}
+function tile(col, vy, isDim) {
+  const t = {col, vy, st: 'n', t: 0, chainy: false};
+  t.m = new THREE.Mesh(panelGeo, isDim ? [dimC[col], dimS[col]] : [cap[col], side[col]]);
+  scene.add(t.m);
+  return t;
+}
+const drop = t => { scene.remove(t.m); };
+const frozen = () => rowDrag && rowDrag.mode === 'row' ? rowDrag.row : snap ? snap.row : -1;
+const heldOff = () => rowDrag && rowDrag.mode === 'row' ? rowDrag.off : snap ? snap.off : 0;
+function finishSnap() { if (!snap) return; if (snap.to) rotate(g, snap.row, snap.to); snap = null; preview = new Set(); }
+
+function makeRow(avoid) {
+  const row = [];
+  for (let c = 0; c < N; c++) {
+    let col, n = 0;
+    const bad = col => (c >= 2 && row[c - 1] === col && row[c - 2] === col) ||
+      (c === N - 1 && ((row[0] === col && row[1] === col) || (row[N - 2] === col && row[0] === col))) ||
+      (avoid && avoid(c, col));
+    do { col = rnd(); n++; } while (n < 40 && bad(col));
+    row.push(col);
+  }
+  return row;
+}
+function newGame() {
+  for (const row of g) for (const t of row) if (t) drop(t);
+  nextRow.forEach(drop);
+  g = Array.from({length: ROWS}, () => Array(N).fill(null));
+  for (let r = 0; r < FILL; r++) {
+    const row = makeRow((c, col) => r >= 2 && g[r - 1][c].col === col && g[r - 2][c].col === col);
+    for (let c = 0; c < N; c++) {
+      if (r === FILL - 1 && Math.random() < 0.5) continue;
+      g[r][c] = tile(row[c], r);
+    }
+  }
+  nextRow = makeRow((c, col) => g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
+  rise = 0; score = 0; cleared = 0; level = 1; chain = 1; grace = 0; stopT = 0; rowDrag = null; snap = null; preview = new Set();
+  over = false; maxChain = 1; playSec = 0; runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  $('title').hidden = true; $('end').hidden = true;
+  document.body.classList.remove('titling');
+  ui();
+}
+function ui() {
+  $('sc').textContent = score.toLocaleString();
+  $('best').textContent = best ? 'ベスト ' + best.toLocaleString() : '';
+  $('lv').textContent = level;
+  $('ch').textContent = chain > 1 ? chain + '連鎖中' : '';
+}
+function pop(s) { const p = $('pop'); p.textContent = s; p.className = ''; void p.offsetWidth; p.className = 'go'; }
+function gravity(f) {
+  for (let c = 0; c < N; c++) {
+    const segs = f >= 0 ? [[0, f - 1], [f + 1, ROWS - 1]] : [[0, ROWS - 1]];
+    for (const [a, b] of segs) {
+      let w = a;
+      for (let r = a; r <= b; r++) {
+        const t = g[r][c];
+        if (!t) continue;
+        if (t.st === 'clr') { w = r + 1; continue; }
+        if (r !== w) { g[w][c] = t; g[r][c] = null; }
+        w++;
+      }
+    }
+  }
+}
+function rotate(grid, r, k) {
+  const row = grid[r].slice();
+  for (let c = 0; c < N; c++) grid[r][((c + k) % N + N) % N] = row[c];
+}
+// 横はぐるっと一周つながっている。縦は普通
+function lines(grid, ok) {
+  const out = new Set();
+  const get = (r, c) => { const t = grid[r][c]; return t && ok(t, r) ? t : null; };
+  for (let r = 0; r < ROWS; r++) {
+    const cs = [];
+    for (let c = 0; c < N; c++) { const t = get(r, c); cs.push(t ? t.col : -1); }
+    if (cs[0] >= 0 && cs.every(v => v === cs[0])) { grid[r].forEach(t => out.add(t)); continue; }
+    let s = -1;
+    for (let c = 0; c < N; c++) if (cs[c] !== cs[(c + N - 1) % N]) { s = c; break; }
+    if (s < 0) continue;
+    let i = 0;
+    while (i < N) {
+      const st = (s + i) % N; let n = 1;
+      while (n < N && cs[(st + n) % N] === cs[st]) n++;
+      if (cs[st] >= 0 && n >= 3) for (let j = 0; j < n; j++) out.add(grid[r][(st + j) % N]);
+      i += n;
+    }
+  }
+  for (let c = 0; c < N; c++) {
+    let r = 0;
+    while (r < ROWS) {
+      const t = get(r, c); let n = 1;
+      while (t && r + n < ROWS && get(r + n, c) && get(r + n, c).col === t.col) n++;
+      if (t && n >= 3) for (let i = 0; i < n; i++) out.add(grid[r + i][c]);
+      r += n;
+    }
+  }
+  return out;
+}
+function simMatches(r, k) {
+  if (!(((k % N) + N) % N)) return new Set();
+  const save = g;
+  g = g.map(row => row.slice());
+  rotate(g, r, k);
+  gravity(-1);
+  const res = lines(g, t => t.st === 'n');
+  g = save;
+  return res;
+}
+// 回した結果そろうパネルと、そのうち手前（見えている側）にあるものがあるか
+function simMatchesVis(r, k) {
+  if (!(((k % N) + N) % N)) return {set: new Set(), vis: false};
+  const save = g;
+  g = g.map(row => row.slice());
+  rotate(g, r, k); gravity(-1);
+  const res = new Set([...lines(g, t => t.st === 'n' || (t.st === 'clr' && t.t < JOIN))].filter(t => t.st === 'n'));
+  let vis = false;
+  if (res.size) for (let rr = 0; rr < ROWS && !vis; rr++) for (let c = 0; c < N; c++) if (res.has(g[rr][c]) && Math.cos(c * STEP - camA) > 0.35) { vis = true; break; }
+  g = save;
+  return {set: res, vis};
+}
+function shift() {
+  for (let r = ROWS - 1; r >= 1; r--) g[r] = g[r - 1];
+  g[0] = nextRow;
+  g[0].forEach(t => { t.m.material = [cap[t.col], side[t.col]]; });
+  for (const row of g) for (const t of row) if (t) t.vy += 1;
+  if (rowDrag && rowDrag.row !== undefined) rowDrag.row++;
+  if (snap) snap.row++;
+  if (magPulse) magPulse.row++;
+  if (spin) { const m = new Map(); spin.rows.forEach((k, r) => m.set(r + 1, k)); spin.rows = m; }
+  nextRow = makeRow((c, col) => g[0][c] && g[1][c] && g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
+}
+function gameOver() {
+  over = true; raising = false; $('raise').classList.remove('on');
+  const place = recordRun();
+  $('fs').textContent = score.toLocaleString();
+  $('fr').textContent = place === 1 ? 'ベスト更新！' : place ? place + '位に入りました' : 'ランク外';
+  $('fc').textContent = maxChain; $('fl').textContent = level; $('ft').textContent = fmtSec(playSec);
+  $('endRank').innerHTML = rankHTML(ranking.slice(0, 5), runId);
+  ui();
+  setTimeout(() => { $('end').hidden = false; }, 500);
+}
+
+// ---- 1フレームの更新 ----
+const CLR = 0.42;
+// 均す：一部が空いている上の方の段をそれぞれ回して、列の高さのばらつきが一番小さくなる向きを探す
+let spin = null;
+function heightsScore(G) {
+  let s = 0;
+  for (let c = 0; c < N; c++) { let h = 0; while (h < ROWS && G[h][c]) h++; s += h * h; }
+  return s;
+}
+function levelPlan() {
+  const f = frozen();
+  const cand = [];
+  for (let r = 1; r < ROWS; r++) {
+    const row = g[r];
+    if (r === f || !row.some(t => t) || row.every(t => t)) continue;
+    if (row.some(t => t && (t.st === 'clr' || t.vy !== r))) continue;
+    cand.push(r);
+  }
+  const ks = new Map(cand.map(r => [r, 0]));
+  const evalKs = () => { const G = g.map(row => row.slice()); ks.forEach((k, r) => { if (k) rotate(G, r, k); }); const save = g; g = G; gravity(-1); g = save; return heightsScore(G); };
+  let best = evalKs();
+  for (let pass = 0; pass < 4; pass++) {
+    let improved = false;
+    for (const r of cand) {
+      const k0 = ks.get(r);
+      let bk = k0;
+      for (let d = 1; d < N; d++) {
+        const k = d <= N / 2 ? d : d - N;
+        ks.set(r, k);
+        const sc = evalKs();
+        if (sc < best - 1e-9 || (sc === best && Math.abs(k) < Math.abs(bk) && bk !== k0)) { best = sc; bk = k; improved = true; }
+      }
+      ks.set(r, bk);
+    }
+    if (!improved) break;
+  }
+  const plan = new Map();
+  ks.forEach((k, r) => { if (k) plan.set(r, k); });
+  return plan;
+}
+let levelMore = 0, levelWait = false;
+function startLevel(again) {
+  if (over || spin || !$('set').hidden) return;
+  audio();
+  const plan = levelPlan();
+  if (!plan.size) { if (!again) pop('もう平らです'); levelMore = 0; return; }
+  if (!again) levelMore = 8;
+  spin = {rows: plan, t: 0, dur: again ? 0.55 : 0.8};
+  tone('sawtooth', 180, 720, 0.6, 0.08); tone('sine', 360, 1440, 0.6, 0.12);
+}
+const spinOff = r => {
+  if (!spin || !spin.rows.has(r)) return 0;
+  const k = spin.rows.get(r), x = Math.min(1, spin.t / spin.dur), e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return (k + Math.sign(k) * N) * e;
+};
+function step(dt) {
+  playSec += dt;
+  if (spin) {
+    spin.t += dt;
+    if (spin.t >= spin.dur) { spin.rows.forEach((k, r) => rotate(g, r, k)); spin = null; clickIn(); if (levelMore > 0) { levelMore--; levelWait = true; } }
+  }
+  if (snap) {
+    snap.t += dt;
+    const k = Math.min(1, snap.t / 0.08);
+    snap.off = snap.from + (snap.to - snap.from) * k;
+    if (k >= 1) finishSnap();
+  }
+  const f = Math.abs(heldOff()) < 0.3 ? -1 : frozen();
+  let removed = false;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
+    const t = g[r][c];
+    if (!t || t.st !== 'clr') continue;
+    t.t += dt;
+    if (t.t >= CLR) {
+      drop(t); g[r][c] = null; removed = true;
+      for (let q = r + 1; q < ROWS; q++) if (g[q][c] && g[q][c].st === 'n') g[q][c].chainy = true;
+    }
+  }
+  gravity(-1);
+  let falling = false, clearing = false;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
+    const t = g[r][c];
+    if (!t) continue;
+    if (t.vy > r) { t.vy = Math.max(r, t.vy - 22 * dt); falling = true; }
+    else if (t.vy < r) t.vy = r;
+    if (t.st === 'clr') clearing = true;
+  }
+  const okN = (t, r) => t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r));
+  const ms = lines(g, okN);
+  // 追い消し：消えている最中のパネルに同じ色を足して並べると、それも一緒に消える
+  const extra = [...lines(g, (t, r) => okN(t, r) || (t.st === 'clr' && t.t < JOIN && r !== f))].filter(t => t.st === 'n' && !ms.has(t));
+  if (ms.size || extra.length) {
+    const arr = [...ms, ...extra];
+    if (ms.size) chain = arr.some(t => t.chainy) ? chain + 1 : 1;
+    if (chain > maxChain) maxChain = chain;
+    const pts = arr.length * 10 * chain * chain + Math.max(0, arr.length - 3) * 30 + extra.length * 60 * chain;
+    score += pts; cleared += arr.length;
+    level = Math.min(20, 1 + Math.floor(cleared / 45));
+    ms.forEach(t => { t.st = 'clr'; t.t = 0; t.chainy = false; });
+    // 追い消ししたら、つながっている同じ色の消えかけパネル全体の消える時間を最初からやり直す。
+    // 消えている時間が延びるので、さらに足していける
+    const q = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
+      const t = g[r][c];
+      if (!t || !extra.includes(t)) continue;
+      t.st = 'clr'; t.t = 0; t.chainy = false; t.joined = true;
+      q.push([r, c]);
+    }
+    const seenJ = new Set(q.map(([r, c]) => g[r][c]));
+    while (q.length) {
+      const [r, c] = q.pop(), col = g[r][c].col;
+      [[r - 1, c], [r + 1, c], [r, (c + 1) % N], [r, (c + N - 1) % N]].forEach(([rr, cc]) => {
+        const t = rr >= 0 && rr < ROWS ? g[rr][cc] : null;
+        if (t && t.st === 'clr' && t.col === col && !seenJ.has(t)) { seenJ.add(t); t.t = 0; q.push([rr, cc]); }
+      });
+    }
+    const all = new Set(arr);
+    const fr = frozen(), fo = heldOff();
+    let seen = false;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
+      if (!all.has(g[r][c])) continue;
+      const an = (c + (r === fr ? fo : 0)) * STEP;
+      spawnOrb(Math.sin(an) * (RAD + 0.25), (r + rise) * RH + RH / 2, Math.cos(an) * (RAD + 0.25), LCOL[g[r][c].col]);
+      if (Math.cos(an - camA) > 0.25) seen = true;
+    }
+    if (chain > 1) { for (let i = 0; i < Math.min(chain - 1, 4); i++) setTimeout(() => spawnFirework(chain), i * 220); boom(chain); }
+    if (seen) hitUntil = performance.now() + HIT * 1000;
+    pop((extra.length ? '追い消し! ' : '') + (chain > 1 ? chain + '連鎖! ' : '') + '+' + pts);
+    if (ms.size) chainSnd(chain, arr.length);
+    if (extra.length) joinSnd(extra.length);
+    if (chain > 1) stopT = Math.max(stopT, 0.5 + chain * 0.4);
+    clearing = true;
+    ui();
+  }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
+    const t = g[r][c];
+    if (t && t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r))) t.chainy = false;
+  }
+  if (!clearing && !falling && chain > 1) { chain = 1; ui(); }
+  // ならすの続き：落ち切ったら、まだ平らにできるか確かめてもう一度回す
+  if (levelWait && !falling && !spin) { levelWait = false; startLevel(true); }
+  if (stopT > 0) stopT -= dt;
+  const busy = clearing || falling || stopT > 0;
+  if (!busy) {
+    if (g[ROWS - 1].some(t => t)) {
+      grace += dt;
+      if (grace >= 3) return gameOver();
+    } else {
+      grace = 0;
+      rise += (raising ? 8 : 0.4 + (level - 1) * 0.07) * dt;
+      if (rise >= 1) { rise -= 1; shift(); }
+    }
+  }
+}
+
+// ---- 描画 ----
+let camA = 0, dist = 20, ty = 6;
+function fit() {
+  const w = window.innerWidth, h = window.innerHeight;
+  R.setSize(w, h, false);
+  cam.aspect = w / h;
+  const v = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(v) * cam.aspect);
+  const needH = ROWS * RH + 5, needW = (RAD * 2 + 0.6) / 0.62;
+  ty = ROWS * RH / 2 + 1.3;
+  dist = Math.max(needH / 2 / Math.tan(v), needW / 2 / Math.tan(hf));
+  scene.fog.near = dist - 0.6; scene.fog.far = dist + RAD * 2 + 3.5;
+  cam.updateProjectionMatrix();
+  placeCam();
+}
+function placeCam() {
+  cam.position.set(dist * Math.sin(camA), ty + dist * 0.2, dist * Math.cos(camA));
+  cam.lookAt(0, ty, 0);
+  cam.updateMatrixWorld();
+}
+function placeTile(t, c, off, puff) {
+  const m = t.m;
+  m.position.set(0, (t.vy + rise) * RH + RH / 2, 0);
+  m.rotation.y = (c + off) * STEP;
+  let sc = 1, sm = side[t.col], cm = cap[t.col];
+  if (t.st === 'clr') {
+    if (t.t < 0.26) { if (Math.floor(t.t / 0.065) % 2 === 0) sm = cm = flash; }
+    else sc = Math.max(0.001, 1 - (t.t - 0.26) / (CLR - 0.26));
+  } else if (preview.has(t)) sm = glow[t.col];
+  m.material[0] = cm; m.material[1] = sm;
+  const pf = puff || 1;
+  m.scale.set(pf, sc, pf);
+}
+function render(now) {
+  const f = frozen(), off = rowDrag && rowDrag.mode === 'row' ? rowDrag.off : snap ? snap.off : 0;
+  let pr = -1, pf = 1;
+  if (magPulse) {
+    const k = (now - magPulse.t0) / 160;
+    if (k >= 1) magPulse = null; else { pr = magPulse.row; pf = 1 + 0.045 * Math.sin(Math.PI * k); }
+  }
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) { const t = g[r][c]; if (t) placeTile(t, c, r === f ? off : spinOff(r), r === pr ? pf : 1); }
+  nextRow.forEach((t, c) => {
+    t.m.position.set(0, (t.vy + rise) * RH + RH / 2, 0);
+    t.m.rotation.y = c * STEP;
+  });
+  const danger = !over && g.length && g[ROWS - 1].some(t => t);
+  capMat.opacity = danger ? 0.55 + 0.35 * Math.sin(now / 120) : 0.2;
+  const gi = 1.45 + 0.35 * Math.sin(now / 90);
+  glow.forEach(m => { m.emissiveIntensity = gi; });
+  let topRow = -1;
+  for (let rr = ROWS - 1; rr >= 0; rr--) if (g[rr] && g[rr].some(t => t)) { topRow = rr; break; }
+  rings.forEach(m => { m.position.y = (m.userData.i + rise) * RH; m.visible = cfg.skin !== 1 && m.userData.i <= topRow + 1; });
+  R.render(scene, cam);
+}
+
+// ---- 操作（複数の指を同時に扱う） ----
+const DEF = {turn: 1, orb: 9, auto: 1, snd: true, skin: 0, side: 'l'};
+let cfg = {...DEF};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('tower-cfg2') || '{}')); } catch (e) {}
+function applyCfg(save) {
+  $('sTurn').value = cfg.turn; $('sOrb').value = cfg.orb; $('sAuto').value = cfg.auto; $('sSnd').checked = !!cfg.snd; document.querySelectorAll('#sSkin button').forEach(b => b.classList.toggle('on', +b.dataset.v === cfg.skin)); document.querySelectorAll('#sSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.side)); $('raise').classList.toggle('r', cfg.side === 'r'); $('level').classList.toggle('r', cfg.side === 'r'); $('oAuto').textContent = cfg.auto;
+  $('oTurn').textContent = (+cfg.turn).toFixed(1); $('oOrb').textContent = cfg.orb;
+  if (save) try { localStorage.setItem('tower-cfg2', JSON.stringify(cfg)); } catch (e) {}
+}
+$('sTurn').oninput = e => { cfg.turn = +e.target.value; applyCfg(true); };
+$('sOrb').oninput = e => { cfg.orb = +e.target.value; applyCfg(true); };
+$('sAuto').oninput = e => { cfg.auto = +e.target.value; applyCfg(true); };
+$('sSnd').onchange = e => { cfg.snd = e.target.checked; applyCfg(true); };
+document.querySelectorAll('#sSkin button').forEach(b => { b.onclick = () => { cfg.skin = +b.dataset.v; applyCfg(true); applySkin(cfg.skin); }; });
+applySkin(cfg.skin || 0);
+document.querySelectorAll('#sSide button').forEach(b => { b.onclick = () => { cfg.side = b.dataset.v; applyCfg(true); }; });
+$('sDef').onclick = () => { cfg = {...DEF}; applyCfg(true); };
+$('setb').onclick = () => {
+  if (rowDrag && rowDrag.mode === 'row') { snap = {row: rowDrag.row, from: rowDrag.off, to: Math.round(rowDrag.off), off: rowDrag.off, t: 0}; preview = new Set(); }
+  rowDrag = null; ptrs.clear(); raising = false; $('raise').classList.remove('on');
+  $('set').hidden = false;
+};
+$('sOk').onclick = () => { $('set').hidden = true; };
+$('set').addEventListener('click', e => { if (e.target.id === 'set') $('set').hidden = true; });
+applyCfg(false);
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pickTile(x, y) {
+  const rc = C.getBoundingClientRect();
+  ndc.set((x - rc.left) / rc.width * 2 - 1, -(y - rc.top) / rc.height * 2 + 1);
+  ray.setFromCamera(ndc, cam);
+  const ms = [];
+  for (const row of g) for (const t of row) if (t) ms.push(t.m);
+  const hit = ray.intersectObjects(ms, false)[0];
+  if (!hit) return null;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) if (g[r][c] && g[r][c].m === hit.object) return {r, c};
+  return null;
+}
+function proj(v) {
+  const p = v.clone().project(cam), rc = C.getBoundingClientRect();
+  return new THREE.Vector2((p.x + 1) / 2 * rc.width, (1 - p.y) / 2 * rc.height);
+}
+const ptrs = new Map();
+let magPulse = null;
+let lastOrbit = 0;
+C.addEventListener('pointerdown', e => {
+  audio();
+  try { C.setPointerCapture(e.pointerId); } catch (er) {}
+  const cell = over ? null : pickTile(e.clientX, e.clientY);
+  const p = {x0: e.clientX, y0: e.clientY, lx: e.clientX, mode: 'orbit'};
+  if (cell) {
+    if (rowDrag || (spin && spin.rows.has(cell.r))) p.mode = 'none';
+    else {
+      finishSnap(); p.mode = 'pending'; p.row = cell.r; p.c = cell.c; p.off = 0; p.k = 0; rowDrag = p; }
+  }
+  ptrs.set(e.pointerId, p);
+});
+C.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x0, dy = e.clientY - p.y0;
+  if (p.mode === 'orbit') {
+    camA -= (e.clientX - p.lx) * cfg.orb / 1000;
+    lastOrbit = performance.now();
+    placeCam();
+  } else if (p.mode === 'pending') {
+    if (Math.hypot(dx, dy) >= 7) {
+      if (Math.abs(dy) > Math.abs(dx) * 1.4) { p.mode = 'none'; rowDrag = null; }
+      else {
+        const y = (p.row + rise) * RH + RH / 2, a = p.c * STEP;
+        const p0 = proj(new THREE.Vector3(RAD * Math.sin(a), y, RAD * Math.cos(a)));
+        const p1 = proj(new THREE.Vector3(RAD * Math.sin(a + STEP / 2), y, RAD * Math.cos(a + STEP / 2)));
+        p.u = p1.sub(p0).multiplyScalar(2); p.uu = Math.max(p.u.lengthSq(), 1);
+        p.camA0 = camA; p.shift = 0;
+        p.mode = 'row';
+      }
+    }
+  }
+  p.dx = dx; p.dy = dy;
+  if (p.mode === 'row') rowUpdate(p);
+  p.lx = e.clientX;
+});
+// そろう位置では段が吸い付いて重くなる。そのまま止まれば消え、強くなぞれば振り切って通過できる
+const ZONE = 0.42, HEAVY = 0.35, PULL = 22, CATCH = 0.13, BREAK = 0.62, DROPZ = 0.22;
+const clickOut = () => tone('triangle', 760, 380, 0.035, 0.12);
+const dropSnd = () => tone('sine', 200, 110, 0.07, 0.3);
+// 段を j 列ずらしたとき、下が空いて落ちるパネル（または上から落ちてくるパネル）があるか
+function wouldFall(r, j) {
+  const row = g[r], n = ((j % N) + N) % N;
+  if (!n) return false;
+  if (r > 0) for (let c = 0; c < N; c++) { const t = row[c]; if (t && t.st === 'n' && !g[r - 1][(c + n) % N]) return true; }
+  if (r + 1 < ROWS) for (let c = 0; c < N; c++) { const up = g[r + 1][(c + n) % N]; if (!row[c] && up && up.st === 'n') return true; }
+  return false;
+}
+let AC = null;
+let MASTER = null, SEND = null;
+function audio() {
+  if (!AC) try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    // 音割れ防止のコンプレッサーと、きらきら感を足す短いエコー
+    const comp = AC.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.ratio.value = 4;
+    MASTER = AC.createGain(); MASTER.gain.value = 0.9;
+    MASTER.connect(comp); comp.connect(AC.destination);
+    const dly = AC.createDelay(0.5), fb = AC.createGain(), wet = AC.createGain();
+    dly.delayTime.value = 0.11; fb.gain.value = 0.3; wet.gain.value = 0.25;
+    SEND = AC.createGain();
+    SEND.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(MASTER);
+  } catch (e) {}
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+}
+function tone(type, f0, f1, dur, vol, at, send) {
+  if (!AC || !MASTER || !cfg.snd) return;
+  const t = AC.currentTime + (at || 0), o = AC.createOscillator(), gn = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + 0.004);
+  gn.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(gn); gn.connect(MASTER); if (send) gn.connect(SEND);
+  o.start(t); o.stop(t + dur + 0.03);
+}
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+const PENTA = [0, 2, 4, 7, 9];
+const scaleNote = i => 72 + PENTA[i % 5] + 12 * Math.floor(i / 5);
+// 連鎖の音：連鎖ごとに音階を1段ずつ上がり、段数が増えるほど和音・きらめき・低音が重なっていく。
+// 消える瞬間にはパネルが1枚ずつ「ポポポッ」とはじける
+function chainSnd(ch, n) {
+  if (!AC || !cfg.snd) return;
+  const root = scaleNote(Math.min(ch - 1, 11) + 2);
+  tone('triangle', mf(root), mf(root) * 1.005, 0.2, 0.34, 0, true);
+  tone('square', mf(root + 7), mf(root + 7), 0.11, 0.07, 0, true);
+  if (ch >= 2) {
+    tone('sine', mf(root - 12) * 0.75, mf(root - 12) * 1.3, 0.16, 0.26);
+    tone('triangle', mf(root + 12), mf(root + 12), 0.18, 0.13, 0.05, true);
+  }
+  if (ch >= 3) [0, 4, 7, 12].forEach((d, j) => tone('sine', mf(root + 12 + d), mf(root + 12 + d), 0.14, 0.1, 0.07 + j * 0.045, true));
+  if (ch >= 5) {
+    tone('sawtooth', mf(root - 24), mf(root - 24) * 0.98, 0.4, 0.1);
+    for (let j = 0; j < 7; j++) tone('sine', mf(root + 24 + PENTA[j % 5]), mf(root + 24 + PENTA[j % 5]), 0.09, 0.06, 0.22 + j * 0.035, true);
+  }
+  const pops = Math.min(n, 10);
+  for (let j = 0; j < pops; j++) { const m = root + 12 + j; tone('sine', mf(m), mf(m) * 1.5, 0.06, 0.15, 0.27 + j * 0.032, true); }
+}
+function joinSnd(n) {
+  if (!AC || !cfg.snd) return;
+  [0, 4, 7, 12, 16].slice(0, 2 + Math.min(n, 3)).forEach((d, j) => tone('triangle', mf(84 + d), mf(84 + d) * 1.02, 0.1, 0.14, j * 0.04, true));
+}
+function boom(ch) {
+  if (!AC || !MASTER || !cfg.snd) return;
+  const t = AC.currentTime, len = 0.7, buf = AC.createBuffer(1, Math.floor(AC.sampleRate * len), AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const src = AC.createBufferSource(), lp = AC.createBiquadFilter(), gn = AC.createGain();
+  src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 500 + ch * 60; gn.gain.value = 0.55;
+  src.connect(lp); lp.connect(gn); gn.connect(MASTER); src.start(t + 0.15);
+  for (let i = 0; i < 8 + ch * 2; i++) tone('square', 2200 + Math.random() * 2200, 1600, 0.02, 0.035, 0.55 + Math.random() * 0.7, true);
+}
+// マグネットがハマる「カチッ」：低い芯＋高いカチ
+const clickIn = () => { tone('sine', 300, 80, 0.08, 0.6); tone('square', 3600, 1900, 0.02, 0.16); tone('triangle', 1200, 900, 0.03, 0.12); };
+
+// 磁石：そろう位置に近づくほど指の動きが重くなり、近くで力を抜くと吸い寄せられて「カチッ」と座る。
+// 力の変化はなめらかなので、強くなぞれば段差なく通り抜けられる
+function rowUpdate(p) {
+  const raw = (p.dx * p.u.x + p.dy * p.u.y) / p.uu / cfg.turn + (camA - p.camA0) / STEP;
+  const now = performance.now();
+  if (p.lastRaw === undefined) { p.lastRaw = raw; p.lastT = now; p.off = 0; }
+  const dRaw = raw - p.lastRaw, dt = Math.min(0.05, (now - p.lastT) / 1000);
+  p.lastRaw = raw; p.lastT = now;
+  if (now < hitUntil || (spin && spin.rows.has(p.row))) return;
+  // 見えている側で消えている最中のパネルがある段は、消え終わるまで動かさない（指の動きは捨てる）
+  if (g[p.row].some((t, c) => t && t.st === 'clr' && Math.cos((c + p.off) * STEP - camA) > 0.2)) return;
+  const before = p.off;
+  // 回した分だけ塔が少し押し上がる
+  const cross = Math.round(raw);
+  if (cross !== p.lastCross) {
+    if (!over && !g[ROWS - 1].some(t => t)) {
+      rise += Math.abs(cross - (p.lastCross || 0)) * SPIN;
+      if (rise >= 1) { rise -= 1; shift(); }
+    }
+    p.lastCross = cross;
+  }
+  // カチッとハマっている間：小さな指の動きは吸収し、一定以上なぞると「カチッ」と外れる
+  if (p.seat) {
+    const sk = p.seat.k;
+    p.seat.hold += dRaw;
+    if (Math.abs(p.seat.hold) < BREAK) {
+      p.off = sk + p.seat.hold * 0.08;
+      if (now - p.seat.t0 >= DWELL * 1000) { rotate(g, p.row, sk); p.off -= sk; p.seat = null; preview = new Set(); }
+      return;
+    }
+    p.off = sk + Math.sign(p.seat.hold) * (BREAK * 0.08 + 0.03);
+    p.broke = sk; p.seat = null; preview = new Set();
+    clickOut();
+  }
+  if (p.broke !== null && p.broke !== undefined && Math.abs(p.off - p.broke) > 0.5) p.broke = null;
+  // 磁石が効くのは、見えている側で消える位置だけ
+  const magAt = kk => { if (!kk || kk === p.broke) { p.mv = false; return new Set(); } const o = simMatchesVis(p.row, kk); p.mv = o.vis; return o.set; };
+  let k = Math.round(p.off);
+  preview = magAt(k);
+  const sm = x => x * x * (3 - 2 * x);
+  const slope = p.mv ? HEAVY + (1 - HEAVY) * sm(Math.min(1, Math.abs(p.off - k) / ZONE)) : 1;
+  p.off += dRaw * slope;
+  const k2 = Math.round(p.off);
+  if (k2 !== k) { k = k2; preview = magAt(k); }
+  const mag = p.mv;
+  if (mag && Math.abs(p.off - k) < ZONE) p.off += (k - p.off) * Math.min(1, dt * PULL);
+  // 下が空いている位置は通り過ぎず、そこで確定して落とす（速くなぞっても途中の位置を全部確かめる）
+  {
+    const lo = Math.min(before, p.off), hi = Math.max(before, p.off), js = [];
+    for (let j = Math.ceil(lo - DROPZ); j <= Math.floor(hi + DROPZ); j++) if (j) js.push(j);
+    if (p.off < before) js.reverse();
+    for (const j of js) {
+      const crossed = j >= lo && j <= hi;
+      if (!crossed && Math.abs(p.off - j) > DROPZ) continue;
+      if (wouldFall(p.row, j)) {
+        rotate(g, p.row, j);
+        p.off = 0; p.seat = null; p.broke = null;
+        preview = new Set();
+        dropSnd();
+        return;
+      }
+      // 見えている側でそろう位置は、光ったら抜けられない：通過しかけても必ずそこでカチッと止めて消す
+      if ((crossed || Math.abs(p.off - j) < CATCH) && simMatchesVis(p.row, j).vis) { catchAt(p, j, now); return; }
+    }
+  }
+  // 十分近づいたら、パチンと位置に収まってそのまま消える
+  if (mag && Math.abs(p.off - k) < CATCH) catchAt(p, k, now);
+}
+function catchAt(p, k, now) {
+  rotate(g, p.row, k);
+  p.off = 0; p.seat = null; p.broke = null;
+  preview = new Set();
+  magPulse = {row: p.row, t0: now};
+  clickIn();
+  try { navigator.vibrate && navigator.vibrate(14); } catch (e) {}
+}
+function up(e) {
+  const p = ptrs.get(e.pointerId);
+  ptrs.delete(e.pointerId);
+  if (!p) return;
+  if (p.mode === 'row') {
+    snap = {row: p.row, from: p.off, to: Math.round(p.off), off: p.off, t: 0};
+    preview = new Set();
+  }
+  if (rowDrag === p) rowDrag = null;
+}
+C.addEventListener('pointerup', up);
+C.addEventListener('pointercancel', up);
+C.addEventListener('contextmenu', e => e.preventDefault());
+$('level').addEventListener('click', () => startLevel(false));
+const rb = $('raise');
+rb.addEventListener('pointerdown', e => { e.preventDefault(); raising = true; rb.classList.add('on'); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => rb.addEventListener(ev, () => { raising = false; rb.classList.remove('on'); }));
+function goTitle() {
+  newGame(); over = true;
+  ['end', 'set', 'help', 'rankv'].forEach(id => { $(id).hidden = true; });
+  $('title').hidden = false;
+  document.body.classList.add('titling');
+}
+$('go').onclick = () => { audio(); newGame(); };
+$('again').onclick = () => { audio(); newGame(); };
+$('toTitle').onclick = goTitle;
+$('sTitle').onclick = goTitle;
+$('newb').onclick = newGame;
+$('howb').onclick = () => { $('help').hidden = false; };
+$('howOk').onclick = () => { $('help').hidden = true; };
+$('rankb').onclick = () => { $('rankList').innerHTML = rankHTML(ranking, ''); $('rankv').hidden = false; };
+$('rankOk').onclick = () => { $('rankv').hidden = true; };
+['help', 'rankv'].forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id) $(id).hidden = true; }));
+// タイトル画面では、ときどき花火を上げる
+setInterval(() => { if (!$('title').hidden && document.visibilityState === 'visible') spawnFirework(2 + Math.floor(Math.random() * 3)); }, 2300);
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const paused = !$('set').hidden || !$('help').hidden || !$('rankv').hidden;
+  const hit = paused || now < hitUntil;
+  if (!over && !hit) step(dt);
+  updateFx(dt);
+  // 自動回転（手で回している間と直後は止める）
+  const orbiting = [...ptrs.values()].some(q => q.mode === 'orbit');
+  if (!hit && !orbiting && now - lastOrbit > 700 && cfg.auto > 0) { camA += cfg.auto * 0.09 * dt; placeCam(); }
+  if (!paused && rowDrag && rowDrag.mode === 'row') rowUpdate(rowDrag);
+  render(now);
+  requestAnimationFrame(loop);
+}
+window.addEventListener('resize', fit);
+goTitle();
+fit(); ui();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
