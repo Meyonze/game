@@ -198,7 +198,7 @@ body.titling .bar,body.titling .raise{display:none}
   </ul>
   <h3>ボタン</h3>
   <ul>
-    <li><b>せり上げ</b>：押している間、早送り　<b>ならす</b>：上の段の高さをそろえる（回した分の灯油を使います）</li>
+    <li><b>せり上げ</b>：押している間、早送り　<b>ならす</b>：上の段の高さをそろえる（1回につき灯油を4使います）</li>
   </ul>
   <h3>得点</h3>
   <p>一度にたくさん消すほど大きく伸びます。連鎖すると連鎖数倍。</p>
@@ -505,7 +505,7 @@ let pst = {};
 const resetSt = () => { pst = {distF: 0, lvCols: 0, dist: 0, rel: 0, cat: 0, drp: 0, evD: 0, evC: 0, evJ: 0, ptD: 0, ptC: 0, ptJ: 0, lv: 0, rs: 0}; };
 resetSt();
 // 灯油：段を回すと減り、パネルを消すと戻る。時間でも少しずつ回復。少ないと段が重くなる（ムダ回しだけが重くなる）
-const FUEL_MAX = 30, FUEL_REGEN = 1, FUEL_LOW = 10, FUEL_REFUND = 0.6;
+const FUEL_MAX = 30, FUEL_REGEN = 1, FUEL_LOW = 10, FUEL_REFUND = 0.6, LEVEL_COST = 4;
 let fuel = FUEL_MAX;
 function fuelUI() {
   const el = $('fuelB'); if (!el) return;
@@ -672,10 +672,12 @@ function startLevel(again) {
   audio();
   const plan = levelPlan();
   if (!plan.size) { if (!again) pop('もう平らです'); else clickIn(); levelMore = 0; leveling = false; return; }
-  // ならすも灯油を使う（回す列の合計ぶん）。足りなければそこで止める
-  let cost = 0; plan.forEach(k => { cost += Math.abs(k); });
-  if (fuel < cost) { if (!again) { pop('灯油が足りません'); tone('sine', 300, 200, 0.15, 0.1); } else clickIn(); levelMore = 0; leveling = false; return; }
-  fuel -= cost; fuelUI(); pst.lvCols += cost;
+  // ならすは1回押すごとに灯油を LEVEL_COST 使う（平らになるまで続けて回す分は追加なし）
+  if (!again) {
+    if (fuel < LEVEL_COST) { pop('灯油が足りません'); tone('sine', 300, 200, 0.15, 0.1); levelMore = 0; leveling = false; return; }
+    fuel -= LEVEL_COST; fuelUI();
+  }
+  plan.forEach(k => { pst.lvCols += Math.abs(k); });
   if (!again) levelMore = 8;
   leveling = true;
   spin = {rows: plan, t: 0, dur: again ? 0.12 : 0.2};
