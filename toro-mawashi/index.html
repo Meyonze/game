@@ -185,7 +185,6 @@ body.titling .bar,body.titling .raise{display:none}
     <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
     <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
-    <li>指を離すたびに消せていると<b>連続ボーナス</b>で倍率アップ（1回ごとに+0.3倍、最大×7）。外すと倍率が戻ります。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
   </ul>
   <h3>ボタン</h3>
@@ -407,7 +406,7 @@ scene.add(topRing);
 // ---- 盤面 ----
 let g = [], nextRow = [], rise = 0, score = 0, best = 0, cleared = 0, level = 1, chain = 1;
 let over = true, grace = 0, stopT = 0, raising = false, rowDrag = null, snap = null, preview = new Set();
-const RKEY = 'toro-mawashi-ranking-v5';
+const RKEY = 'toro-mawashi-ranking-v6';
 let ranking = [];
 try {
   const list = JSON.parse(localStorage.getItem(RKEY) || '[]');
@@ -489,10 +488,10 @@ function timerUI() {
 }
 // 連続ボーナス：指を離すたびに、見えている側で何か消せていれば連続数が増え、倍率が上がる。外したら倍率が戻るだけ
 let streak = 0, judges = [];
-const streakMult = () => 1 + Math.min(streak * 0.3, 6);
+const streakMult = () => 1;
 function streakUI(bump) {
   const el = $('streak');
-  el.hidden = streak < 2;
+  el.hidden = true;
   el.textContent = streak + '連続 ×' + streakMult().toFixed(1);
   if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 }
@@ -634,7 +633,9 @@ function levelPlan() {
 }
 let levelMore = 0, levelWait = false, leveling = false;
 function startLevel(again) {
-  if (over || spin || !$('set').hidden) return;
+  if (over) return;
+  // 回している最中に押されたら、続けてもう何回か均す
+  if (spin) { if (!again) { levelMore = Math.max(levelMore, 8); leveling = true; } return; }
   audio();
   const plan = levelPlan();
   if (!plan.size) { if (!again) pop('もう平らです'); else clickIn(); levelMore = 0; leveling = false; return; }
@@ -747,20 +748,26 @@ function step(dt) {
   // 連続ボーナスの判定（離してから少し待って決める）
   for (let i = judges.length - 1; i >= 0; i--) {
     const j = judges[i]; j.t += dt;
-    if (j.ok) { judges.splice(i, 1); streak++; streakUI(true); if (streak >= 2) tone('triangle', 660 * Math.pow(1.06, Math.min(streak, 12)), 990 * Math.pow(1.06, Math.min(streak, 12)), 0.08, 0.1); continue; }
-    if (j.t > 0.4) { judges.splice(i, 1); if (!j.neutral) { if (streak >= 2) { pop('連続とぎれ'); tone('sine', 420, 220, 0.18, 0.12); } streak = 0; streakUI(false); } }
+    if (j.ok) { judges.splice(i, 1); streak++; if (false) tone('triangle', 660 * Math.pow(1.06, Math.min(streak, 12)), 990 * Math.pow(1.06, Math.min(streak, 12)), 0.08, 0.1); continue; }
+    if (j.t > 0.4) { judges.splice(i, 1); if (!j.neutral) { streak = 0; } }
   }
   // ならすの続き：落ち切ったら、まだ平らにできるか確かめてもう一度回す
   if (levelWait && !spin) { levelWait = false; startLevel(true); }
   if (stopT > 0) stopT -= dt;
   const busy = clearing || falling || stopT > 0;
-  if (!busy) {
-    if (g[ROWS - 1].some(t => t)) {
+  const topFull = g[ROWS - 1].some(t => t);
+  if (raising && !topFull) {
+    // せり上げボタンは、消えている最中・連鎖の直後でも受け付ける
+    grace = 0;
+    rise += 8 * dt;
+    if (rise >= 1) { rise -= 1; shift(); }
+  } else if (!busy) {
+    if (topFull) {
       grace += dt;
       if (grace >= 3) return gameOver();
     } else {
       grace = 0;
-      rise += (raising ? 8 : 0.4 + (level - 1) * 0.07) * dt;
+      rise += (0.4 + (level - 1) * 0.07) * dt;
       if (rise >= 1) { rise -= 1; shift(); }
     }
   }
@@ -871,7 +878,7 @@ C.addEventListener('pointerdown', e => {
   const cell = over ? null : pickTile(e.clientX, e.clientY);
   const p = {x0: e.clientX, y0: e.clientY, lx: e.clientX, mode: 'orbit'};
   if (cell) {
-    if (rowDrag || (spin && spin.rows.has(cell.r))) p.mode = 'none';
+    if (rowDrag) p.mode = 'none';
     else {
       finishSnap(); p.mode = 'pending'; p.row = cell.r; p.c = cell.c; p.off = 0; p.k = 0; rowDrag = p; }
   }
@@ -990,9 +997,8 @@ function rowUpdate(p) {
   if (dt > 0) p.vel = (p.vel || 0) * 0.7 + (Math.abs(dRaw) / dt) * 0.3;
   const slow = (p.vel || 0) < VCATCH;
   p.lastRaw = raw; p.lastT = now;
-  if (now < hitUntil || (spin && spin.rows.has(p.row))) return;
+  if (spin && spin.rows.has(p.row)) spin.rows.delete(p.row);
   // 見えている側で消えている最中のパネルがある段は、消え終わるまで動かさない（指の動きは捨てる）
-  if (g[p.row].some((t, c) => t && t.st === 'clr' && Math.cos((c + p.off) * STEP - camA) > 0.2)) return;
   const before = p.off;
   if (Math.abs(raw) >= 0.6) p.moved = true;
   // 回した分だけ塔が少し押し上がる
