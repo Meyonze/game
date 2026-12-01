@@ -592,7 +592,7 @@ function levelPlan() {
   for (let r = 1; r < ROWS; r++) {
     const row = g[r];
     if (r === f || !row.some(t => t) || row.every(t => t)) continue;
-    if (row.some(t => t && (t.st === 'clr' || t.vy !== r))) continue;
+    if (row.some(t => t && t.st === 'clr')) continue;
     cand.push(r);
   }
   const ks = new Map(cand.map(r => [r, 0]));
@@ -617,26 +617,27 @@ function levelPlan() {
   ks.forEach((k, r) => { if (k) plan.set(r, k); });
   return plan;
 }
-let levelMore = 0, levelWait = false;
+let levelMore = 0, levelWait = false, leveling = false;
 function startLevel(again) {
   if (over || spin || !$('set').hidden) return;
   audio();
   const plan = levelPlan();
-  if (!plan.size) { if (!again) pop('もう平らです'); levelMore = 0; return; }
+  if (!plan.size) { if (!again) pop('もう平らです'); else clickIn(); levelMore = 0; leveling = false; return; }
   if (!again) levelMore = 8;
-  spin = {rows: plan, t: 0, dur: again ? 0.55 : 0.8};
-  tone('sawtooth', 180, 720, 0.6, 0.08); tone('sine', 360, 1440, 0.6, 0.12);
+  leveling = true;
+  spin = {rows: plan, t: 0, dur: again ? 0.12 : 0.2};
+  if (!again) { tone('sawtooth', 220, 660, 0.22, 0.07); tone('sine', 440, 1320, 0.22, 0.1); }
 }
 const spinOff = r => {
   if (!spin || !spin.rows.has(r)) return 0;
   const k = spin.rows.get(r), x = Math.min(1, spin.t / spin.dur), e = x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-  return (k + Math.sign(k) * N) * e;
+  return k * e;
 };
 function step(dt) {
   playSec += dt;
   if (spin) {
     spin.t += dt;
-    if (spin.t >= spin.dur) { spin.rows.forEach((k, r) => rotate(g, r, k)); spin = null; clickIn(); if (levelMore > 0) { levelMore--; levelWait = true; } }
+    if (spin.t >= spin.dur) { spin.rows.forEach((k, r) => rotate(g, r, k)); spin = null; if (levelMore > 0) { levelMore--; levelWait = true; } else { clickIn(); leveling = false; } }
   }
   if (snap) {
     snap.t += dt;
@@ -664,10 +665,10 @@ function step(dt) {
     else if (t.vy < r) t.vy = r;
     if (t.st === 'clr') clearing = true;
   }
-  const okN = (t, r) => t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r));
+  const okN = (t, r) => !leveling && t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r));
   const ms = lines(g, okN);
   // 追い消し：消えている最中のパネルに同じ色を足して並べると、それも一緒に消える
-  const extra = [...lines(g, (t, r) => okN(t, r) || (t.st === 'clr' && t.t < JOIN && r !== f))].filter(t => t.st === 'n' && !ms.has(t));
+  const extra = [...lines(g, (t, r) => okN(t, r) || (!leveling && t.st === 'clr' && t.t < JOIN && r !== f))].filter(t => t.st === 'n' && !ms.has(t));
   if (ms.size || extra.length) {
     const arr = [...ms, ...extra];
     if (ms.size) chain = arr.some(t => t.chainy) ? chain + 1 : 1;
@@ -717,7 +718,7 @@ function step(dt) {
   }
   if (!clearing && !falling && chain > 1) { chain = 1; ui(); }
   // ならすの続き：落ち切ったら、まだ平らにできるか確かめてもう一度回す
-  if (levelWait && !falling && !spin) { levelWait = false; startLevel(true); }
+  if (levelWait && !spin) { levelWait = false; startLevel(true); }
   if (stopT > 0) stopT -= dt;
   const busy = clearing || falling || stopT > 0;
   if (!busy) {
