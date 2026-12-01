@@ -184,7 +184,7 @@ body.titling .bar,body.titling .raise{display:none}
   <h3>あそびかた</h3>
   <ul>
     <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
-    <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに縦に足すと<b>追い消し</b>。</li>
+    <li>消えて落ちたパネルでまたそろうと<b>連鎖</b>。消えかけのパネルに、回した段のパネルを足すと<b>追い消し</b>（1つの塊に3回まで）。</li>
     <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
     <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
   </ul>
@@ -225,7 +225,7 @@ const $ = id => document.getElementById(id);
 const C = $('c');
 const N = 18, ROWS = 16, RAD = 2.3, RH = 0.74, STEP = Math.PI * 2 / N, FILL = 10;
 const HEX = [0xff4d5e, 0xffc23d, 0x2fd47a, 0x3a8bff, 0xb35cff, 0xe6ebf2];
-const SPIN = 0.012, DWELL = 0.06, HIT = 0.14, JOIN = 0.34;
+const SPIN = 0.012, DWELL = 0.06, HIT = 0.14, JOIN = 0.34, JMAX = 3;
 let hitUntil = 0;
 const rnd = () => Math.floor(Math.random() * HEX.length);
 
@@ -441,7 +441,10 @@ function tile(col, vy, isDim) {
 const drop = t => { scene.remove(t.m); };
 const frozen = () => rowDrag && rowDrag.mode === 'row' ? rowDrag.row : snap ? snap.row : -1;
 const heldOff = () => rowDrag && rowDrag.mode === 'row' ? rowDrag.off : snap ? snap.off : 0;
-function finishSnap() { if (!snap) return; if (snap.to) rotate(g, snap.row, snap.to); snap = null; preview = new Set(); }
+// 追い消しが成立するのは、プレイヤーが今回した段のパネルを足したときだけ（落ちてきたパネルでは成立しない）
+let joinRow = -1, joinUntil = 0;
+const markJoin = r => { joinRow = r; joinUntil = performance.now() + 500; };
+function finishSnap() { if (!snap) return; if (snap.to) { rotate(g, snap.row, snap.to); markJoin(snap.row); } snap = null; preview = new Set(); }
 
 function makeRow(avoid) {
   const row = [];
@@ -566,7 +569,7 @@ function simMatchesVis(r, k) {
   const save = g;
   g = g.map(row => row.slice());
   rotate(g, r, k); gravity(-1);
-  const res = new Set([...lines(g, t => t.st === 'n' || (t.st === 'clr' && t.t < JOIN))].filter(t => t.st === 'n'));
+  const res = new Set([...lines(g, t => t.st === 'n' || (t.st === 'clr' && t.t < JOIN && (t.jn || 0) < JMAX))].filter(t => t.st === 'n'));
   let vis = false;
   if (res.size) for (let rr = 0; rr < ROWS && !vis; rr++) for (let c = 0; c < N; c++) if (res.has(g[rr][c]) && Math.cos(c * STEP - camA) > 0.35) { vis = true; break; }
   g = save;
@@ -580,6 +583,7 @@ function shift() {
   if (rowDrag && rowDrag.row !== undefined) rowDrag.row++;
   if (snap) snap.row++;
   if (magPulse) magPulse.row++;
+  if (joinRow >= 0) joinRow++;
   if (spin) { const m = new Map(); spin.rows.forEach((k, r) => m.set(r + 1, k)); spin.rows = m; }
   nextRow = makeRow((c, col) => g[0][c] && g[1][c] && g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
 }
@@ -699,7 +703,10 @@ function step(dt) {
   const okN = (t, r) => !leveling && t.st === 'n' && t.vy === r && r !== f && !(spin && spin.rows.has(r));
   const ms = lines(g, okN);
   // 追い消し：消えている最中のパネルに同じ色を足して並べると、それも一緒に消える
-  const extra = [...lines(g, (t, r) => okN(t, r) || (!leveling && t.st === 'clr' && t.t < JOIN && r !== f))].filter(t => t.st === 'n' && !ms.has(t));
+  const jr = rowDrag && rowDrag.mode === 'row' ? rowDrag.row : performance.now() < joinUntil ? joinRow : -1;
+  // 1つの塊に追い消しできるのは JMAX 回まで（振り続けて塊を育て続けるのを防ぐ）
+  const joinOK = (r, c) => [[r - 1, c], [r + 1, c], [r, (c + 1) % N], [r, (c + N - 1) % N]].some(([rr, cc]) => { const q = rr >= 0 && rr < ROWS ? g[rr][cc] : null; return q && q.st === 'clr' && q.col === g[r][c].col && (q.jn || 0) < JMAX; });
+  const extra = jr < 0 ? [] : [...lines(g, (t, r) => okN(t, r) || (!leveling && t.st === 'clr' && t.t < JOIN && (t.jn || 0) < JMAX && r !== f))].filter(t => t.st === 'n' && !ms.has(t) && g[jr].includes(t) && joinOK(jr, g[jr].indexOf(t)));
   if (ms.size || extra.length) {
     const arr = [...ms, ...extra];
     // 見えている側で消えたパネルだけが得点・連鎖・レベルになる。裏側で消えたものは灯りが見えないので無得点
@@ -720,14 +727,20 @@ function step(dt) {
     if (nV) judges.forEach(j => { j.ok = true; });
     score += pts; cleared += nV;
     level = Math.min(20, 1 + Math.floor(cleared / 45));
-    ms.forEach(t => { t.st = 'clr'; t.t = 0; t.chainy = false; });
+    ms.forEach(t => { t.st = 'clr'; t.t = 0; t.chainy = false; t.jn = 0; });
     // 追い消ししたら、つながっている同じ色の消えかけパネル全体の消える時間を最初からやり直す。
     // 消えている時間が延びるので、さらに足していける
     const q = [];
+    let jn = 0;
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
       const t = g[r][c];
       if (!t || !extra.includes(t)) continue;
-      t.st = 'clr'; t.t = 0; t.chainy = false; t.joined = true;
+      [[r - 1, c], [r + 1, c], [r, (c + 1) % N], [r, (c + N - 1) % N]].forEach(([rr, cc]) => { const o = rr >= 0 && rr < ROWS ? g[rr][cc] : null; if (o && o.st === 'clr' && o.col === t.col) jn = Math.max(jn, (o.jn || 0) + 1); });
+    }
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < N; c++) {
+      const t = g[r][c];
+      if (!t || !extra.includes(t)) continue;
+      t.st = 'clr'; t.t = 0; t.chainy = false; t.joined = true; t.jn = jn;
       q.push([r, c]);
     }
     const seenJ = new Set(q.map(([r, c]) => g[r][c]));
@@ -735,7 +748,7 @@ function step(dt) {
       const [r, c] = q.pop(), col = g[r][c].col;
       [[r - 1, c], [r + 1, c], [r, (c + 1) % N], [r, (c + N - 1) % N]].forEach(([rr, cc]) => {
         const t = rr >= 0 && rr < ROWS ? g[rr][cc] : null;
-        if (t && t.st === 'clr' && t.col === col && !seenJ.has(t)) { seenJ.add(t); t.t = 0; q.push([rr, cc]); }
+        if (t && t.st === 'clr' && t.col === col && !seenJ.has(t)) { seenJ.add(t); t.t = 0; t.jn = Math.max(t.jn || 0, jn); q.push([rr, cc]); }
       });
     }
     const all = new Set(arr);
@@ -1077,6 +1090,7 @@ function rowUpdate(p) {
   if (mag && Math.abs(p.off - k) < CATCH) catchAt(p, k, now);
 }
 function catchAt(p, k, now) {
+  markJoin(p.row);
   pst.cat++;
   p.hit = true;
   rotate(g, p.row, k);
