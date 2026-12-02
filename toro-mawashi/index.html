@@ -201,6 +201,7 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
   <label for="sOrb">手で回すときの速さ <output id="oOrb"></output></label>
   <input id="sOrb" type="range" min="3" max="20" step="1">
   <div class="ends"><span>遅い</span><span>速い</span></div>
+  <label class="sw" for="sBgm">BGM <input id="sBgm" type="checkbox"></label>
   <label class="sw" for="sSnd">効果音 <input id="sSnd" type="checkbox"></label>
   <div class="skin"><span>せり上げボタンの位置</span><div class="seg" id="sSide"><button data-v="l">左下</button><button data-v="r">右下</button></div></div>
   <div class="skin"><span>ならすボタンの位置</span><div class="seg" id="sLvSide"><button data-v="l">左下</button><button data-v="r">右下</button></div></div>
@@ -518,6 +519,8 @@ function newGame() {
   g = bestG.map(row => row.map(o => o ? tile(o.col, o.vy) : null));
   nextRow = makeRow((c, col) => g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
   rise = 0; score = 0; cleared = 0; level = 1; chain = 1; grace = 0; stopT = 0; rowDrag = null; snap = null; preview = new Set();
+  // 前のゲームの「ならす」途中の状態を持ち越さない（終了時に回転アニメの途中だと、次のゲームの盤面が勝手に回ってしまう）
+  spin = null; levelMore = 0; levelWait = false; leveling = false; hitUntil = 0; joinRow = -1; magPulse = null; raising = false; $('raise').classList.remove('on');
   fesStarted = false; fesNext = 0; shakeAmp = 0; skyFlash = 0; document.body.classList.remove('fes');
   over = false; maxChain = 1; playSec = 0; timeUp = false; lastTick = -1; resetSt(); fuel = FUEL_MAX; fuelUI(); streak = 0; judges = []; streakUI(false); runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   $('title').hidden = true; $('end').hidden = true;
@@ -546,7 +549,7 @@ function timerUI() {
   const left = Math.max(0, Math.ceil(TIME - playSec));
   $('lv').textContent = fmtSec(left);
   $('lv').classList.toggle('low', left <= 10);
-  if (!over && left <= 5 && left > 0 && left !== lastTick) { lastTick = left; tone('square', 1320, 1320, 0.05, 0.08); }
+  if (!over && left <= 5 && left > 0 && left !== lastTick) { lastTick = left; tickSnd(left); }
 }
 // 連続ボーナス：指を離すたびに、見えている側で何か消せていれば連続数が増え、倍率が上がる。外したら倍率が戻るだけ
 let streak = 0, judges = [];
@@ -659,11 +662,13 @@ function shift() {
   if (spin) { const m = new Map(); spin.rows.forEach((k, r) => m.set(r + 1, k)); spin.rows = m; }
   nextRow = makeRow((c, col) => g[0][c] && g[1][c] && g[0][c].col === col && g[1][c].col === col).map(col => tile(col, -1, true));
 }
+// いまの場面に合わせたBGMの種類
+function bgmMode() { if (!$('title').hidden) return 'title'; if (over) return 'end'; return fesOn() ? 'fes' : 'play'; }
 function gameOver() {
   over = true; raising = false; $('raise').classList.remove('on'); document.body.classList.remove('fes');
   const place = recordRun();
   $('endT').textContent = timeUp ? 'タイムアップ' : 'おしまい';
-  if (timeUp) tone('triangle', 880, 440, 0.4, 0.2);
+  if (timeUp) timeUpSnd(); else endSnd();
   $('fs').textContent = score.toLocaleString();
   $('fr').textContent = place === 1 ? 'ベスト更新！' : place ? place + '位に入りました' : 'ランク外';
   $('fc').textContent = maxChain; $('fl').textContent = level; $('ft').textContent = fmtSec(playSec);
@@ -730,14 +735,14 @@ function startLevel(again) {
   if (!plan.size) { if (!again) pop('もう平らです'); else clickIn(); levelMore = 0; leveling = false; return; }
   // ならすは1回押すごとにあかりを LEVEL_COST 使う（平らになるまで続けて回す分は追加なし）
   if (!again) {
-    if (fuel < LEVEL_COST) { pop('あかりが足りません'); tone('sine', 300, 200, 0.15, 0.1); levelMore = 0; leveling = false; return; }
+    if (fuel < LEVEL_COST) { pop('あかりが足りません'); denySnd(); levelMore = 0; leveling = false; return; }
     fuel -= LEVEL_COST; fuelUI();
   }
   plan.forEach(k => { pst.lvCols += Math.abs(k); });
   if (!again) levelMore = 8;
   leveling = true;
   spin = {rows: plan, t: 0, dur: again ? 0.12 : 0.2};
-  if (!again) { tone('sawtooth', 220, 660, 0.22, 0.07); tone('sine', 440, 1320, 0.22, 0.1); }
+  if (!again) levelSnd();
 }
 const spinOff = r => {
   if (!spin || !spin.rows.has(r)) return 0;
@@ -753,7 +758,7 @@ function step(dt) {
     if (!fesStarted) {
       fesStarted = true; fesNext = 0; document.body.classList.add('fes');
       pop('花火大会！ 得点2倍'); skyFlash = 1;
-      tone('triangle', 523, 1046, 0.25, 0.12); setTimeout(() => tone('triangle', 659, 1318, 0.3, 0.12), 120); setTimeout(() => tone('triangle', 784, 1568, 0.4, 0.12), 240);
+      fesSnd();
       for (let i = 0; i < 4; i++) setTimeout(() => spawnFirework(4), i * 200);
     }
     fesNext -= dt;
@@ -988,12 +993,12 @@ function render(now) {
 }
 
 // ---- 操作（複数の指を同時に扱う） ----
-const DEF = {turn: 1.8, orb: 9, auto: 1, snd: true, skin: 0, side: 'l', lvSide: 'l'};
+const DEF = {turn: 1.8, orb: 9, auto: 1, snd: true, bgm: true, skin: 0, side: 'l', lvSide: 'l'};
 let cfg = {...DEF};
 try { const sv = JSON.parse(localStorage.getItem('tower-cfg3') || '{}'); if (sv && sv.side && !sv.lvSide) sv.lvSide = sv.side; Object.assign(cfg, sv); } catch (e) {}
 cfg.skin = 0; // パネルのデザインは組子格子に固定
 function applyCfg(save) {
-  $('sTurn').value = cfg.turn; $('sOrb').value = cfg.orb; $('sAuto').value = cfg.auto; $('sSnd').checked = !!cfg.snd; document.querySelectorAll('#sSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.side)); $('raise').classList.toggle('r', cfg.side === 'r'); document.querySelectorAll('#sLvSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.lvSide)); $('level').classList.toggle('r', cfg.lvSide === 'r'); $('level').classList.toggle('solo', cfg.lvSide !== cfg.side); $('oAuto').textContent = cfg.auto;
+  $('sTurn').value = cfg.turn; $('sOrb').value = cfg.orb; $('sAuto').value = cfg.auto; $('sSnd').checked = !!cfg.snd; $('sBgm').checked = !!cfg.bgm; try { applyAudioCfg(); } catch (e) {} document.querySelectorAll('#sSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.side)); $('raise').classList.toggle('r', cfg.side === 'r'); document.querySelectorAll('#sLvSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.lvSide)); $('level').classList.toggle('r', cfg.lvSide === 'r'); $('level').classList.toggle('solo', cfg.lvSide !== cfg.side); $('oAuto').textContent = cfg.auto;
   $('oTurn').textContent = (+cfg.turn).toFixed(1); $('oOrb').textContent = cfg.orb;
   if (save) try { localStorage.setItem('tower-cfg3', JSON.stringify(cfg)); } catch (e) {}
 }
@@ -1001,6 +1006,7 @@ $('sTurn').oninput = e => { cfg.turn = +e.target.value; applyCfg(true); };
 $('sOrb').oninput = e => { cfg.orb = +e.target.value; applyCfg(true); };
 $('sAuto').oninput = e => { cfg.auto = +e.target.value; applyCfg(true); };
 $('sSnd').onchange = e => { cfg.snd = e.target.checked; applyCfg(true); };
+$('sBgm').onchange = e => { cfg.bgm = e.target.checked; applyCfg(true); };
 applySkin(cfg.skin || 0);
 document.querySelectorAll('#sSide button').forEach(b => { b.onclick = () => { cfg.side = b.dataset.v; applyCfg(true); }; });
 document.querySelectorAll('#sLvSide button').forEach(b => { b.onclick = () => { cfg.lvSide = b.dataset.v; applyCfg(true); }; });
@@ -1074,8 +1080,6 @@ C.addEventListener('pointermove', e => {
 // そろう位置では段が吸い付いて重くなる。そのまま止まれば消え、強くなぞれば振り切って通過できる
 const VCATCH = Infinity;
 const ZONE = 0.42, HEAVY = 0.35, PULL = 22, CATCH = 0.13, BREAK = 0.62, DROPZ = 0.22;
-const clickOut = () => tone('triangle', 760, 380, 0.035, 0.12);
-const dropSnd = () => tone('sine', 200, 110, 0.07, 0.3);
 // 段を j 列ずらしたとき、下が空いて落ちるパネル（または上から落ちてくるパネル）があるか
 function wouldFall(r, j) {
   const row = g[r], n = ((j % N) + N) % N;
@@ -1084,69 +1088,386 @@ function wouldFall(r, j) {
   if (r + 1 < ROWS) for (let c = 0; c < N; c++) { const up = g[r + 1][(c + n) % N]; if (!row[c] && up && up.st === 'n') return true; }
   return false;
 }
-let AC = null;
-let MASTER = null, SEND = null;
-function audio() {
-  if (!AC) try {
-    AC = new (window.AudioContext || window.webkitAudioContext)();
-    // 音割れ防止のコンプレッサーと、きらきら感を足す短いエコー
-    const comp = AC.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.ratio.value = 4;
-    MASTER = AC.createGain(); MASTER.gain.value = 0.9;
-    MASTER.connect(comp); comp.connect(AC.destination);
-    const dly = AC.createDelay(0.5), fb = AC.createGain(), wet = AC.createGain();
-    dly.delayTime.value = 0.11; fb.gain.value = 0.3; wet.gain.value = 0.25;
-    SEND = AC.createGain();
-    SEND.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(MASTER);
-  } catch (e) {}
-  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+// ===== AUDIO BEGIN =====
+// 和風サウンド：すべて合成音（音声ファイルなし）。
+// 楽器＝琴・三味線（弦の物理モデル）／太鼓／篠笛／鈴・鐘／拍子木。調は D の民謡音階（ニ・ヘ・ト・イ・ハ）。
+// BGM は 8 小節ループ。タイトル／プレイ中／連鎖中／花火大会（ラスト10秒）で重なる楽器とテンポが変わる。
+let AC = null, MASTER = null, SEBUS = null, BGMBUS = null, BGMLP = null, BGMDUCK = null, SEND = null, NOISE = null;
+let AT0 = 0; // 試聴用の書き出し（OfflineAudioContext）で時刻をずらすための値。通常は 0
+const PLUCKS = new Map();
+const AT = at => AC.currentTime + AT0 + (at || 0);
+const TON = 62; // D4
+const PENT = [0, 3, 5, 7, 10];
+const dm = i => TON + PENT[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+const sndOn = () => !!(AC && cfg.snd);
+
+function buildGraph() {
+  // 音割れ防止のコンプレッサー（大きい音だけ抑える）
+  const comp = AC.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
+  MASTER = AC.createGain(); MASTER.gain.value = 0.9;
+  MASTER.connect(comp); comp.connect(AC.destination);
+  SEBUS = AC.createGain(); SEBUS.gain.value = cfg.snd ? 1 : 0; SEBUS.connect(MASTER);
+  BGMLP = AC.createBiquadFilter(); BGMLP.type = 'lowpass'; BGMLP.frequency.value = 16000; BGMLP.Q.value = 0.4;
+  BGMDUCK = AC.createGain(); BGMDUCK.gain.value = 1;
+  BGMBUS = AC.createGain(); BGMBUS.gain.value = cfg.bgm ? BGM_VOL : 0;
+  BGMBUS.connect(BGMLP); BGMLP.connect(BGMDUCK); BGMDUCK.connect(MASTER);
+  // 残響（お堂のような短い響き）
+  const sr = AC.sampleRate, len = Math.floor(sr * 1.7), ir = AC.createBuffer(2, len, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch); let lp = 0;
+    for (let i = 0; i < len; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.55; d[i] = lp * Math.pow(1 - i / len, 2.6); }
+  }
+  const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220;
+  const conv = AC.createConvolver(); conv.buffer = ir;
+  const wet = AC.createGain(); wet.gain.value = 0.55;
+  SEND = AC.createGain(); SEND.connect(hp); hp.connect(conv); conv.connect(wet); wet.connect(MASTER);
+  NOISE = AC.createBuffer(1, sr * 2, sr);
+  const nd = NOISE.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 }
-function tone(type, f0, f1, dur, vol, at, send) {
-  if (!AC || !MASTER || !cfg.snd) return;
-  const t = AC.currentTime + (at || 0), o = AC.createOscillator(), gn = AC.createGain();
+const BGM_VOL = 0.42;
+function audio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'}); }
+    catch (e) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e2) { AC = null; } }
+    if (AC) try { buildGraph(); } catch (e) { AC = null; }
+  }
+  // モバイルは最初のタップまで音が出せない／アプリ切り替えで止まるので、触るたびに再開を試す
+  if (AC && AC.state !== 'running') AC.resume().catch(() => {});
+  bgmStart();
+}
+function applyAudioCfg() {
+  if (!AC) return;
+  const t = AC.currentTime;
+  SEBUS.gain.setTargetAtTime(cfg.snd ? 1 : 0, t, 0.03);
+  BGMBUS.gain.setTargetAtTime(cfg.bgm ? BGM_VOL : 0, t, 0.05);
+}
+
+// ---------- 部品 ----------
+function out(node, dest, send, pan) {
+  let o = node;
+  if (pan) { o = AC.createStereoPanner(); o.pan.value = pan; node.connect(o); }
+  o.connect(dest);
+  if (send) { const x = AC.createGain(); x.gain.value = send === true ? 0.5 : send; node.connect(x); x.connect(SEND); }
+}
+function tone(type, f0, f1, dur, vol, at, send, dest) {
+  if (!AC || !SEBUS || (!dest && !cfg.snd)) return;
+  const t = AT(at), o = AC.createOscillator(), gn = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + 0.004);
   gn.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-  o.connect(gn); gn.connect(MASTER); if (send) gn.connect(SEND);
+  o.connect(gn); out(gn, dest || SEBUS, send);
   o.start(t); o.stop(t + dur + 0.03);
 }
-const mf = m => 440 * Math.pow(2, (m - 69) / 12);
-const PENTA = [0, 2, 4, 7, 9];
-const scaleNote = i => 72 + PENTA[i % 5] + 12 * Math.floor(i / 5);
-// 連鎖の音：連鎖ごとに音階を1段ずつ上がり、段数が増えるほど和音・きらめき・低音が重なっていく。
+// フィルターをかけたノイズの短い打音（拍子木のカッ、太鼓の皮のバチ音、花火のパチパチなど）
+function nz(at, dur, type, f0, q, vol, dest, send, f1) {
+  const t = AT(at), s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = NOISE; s.loop = true; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  s.connect(f); f.connect(g); out(g, dest || SEBUS, send);
+  s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.03);
+}
+// 弦をはじく音。Karplus-Strong 法（短い波形を循環させて減衰させる）であらかじめ波形を作って使い回す
+function pluckBuf(m, kind) {
+  const key = kind + m, hit = PLUCKS.get(key);
+  if (hit) return hit;
+  const sr = AC.sampleRate, f = mf(m), N = Math.max(3, Math.round(sr / f));
+  const secs = kind === 'bass' ? 1.3 : kind === 'sham' ? 1.0 : 1.8;
+  const len = Math.floor(sr * secs), buf = AC.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  const line = new Float32Array(N);
+  let seed = 7919 + m * 977;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2147483648 - 1; };
+  const bright = kind === 'sham' ? 0.95 : kind === 'bass' ? 0.3 : 0.6;
+  let lp = 0; for (let i = 0; i < N; i++) { lp += (rnd() - lp) * bright; line[i] = lp; }
+  // 弾く位置による音色の違い（くし形フィルター）
+  const pp = Math.max(1, Math.floor(N * (kind === 'sham' ? 0.11 : 0.2))), tmp = line.slice();
+  let mean = 0; for (let i = 0; i < N; i++) { line[i] = tmp[i] - tmp[(i + pp) % N] * 0.85; mean += line[i]; }
+  mean /= N; for (let i = 0; i < N; i++) line[i] -= mean;
+  const keep = kind === 'bass' ? 0.4 : kind === 'sham' ? 0.1 : 0.28; // 1秒後に残る大きさ（高い音ほど1周が短いので周回ごとの減衰を合わせる）
+  const dec = Math.pow(keep, 1 / f);
+  let idx = 0;
+  for (let n = 0; n < len; n++) {
+    const cur = line[idx], nx = line[(idx + 1) % N];
+    d[n] = cur; line[idx] = (cur + nx) * 0.5 * dec; idx = (idx + 1) % N;
+  }
+  if (kind === 'sham') for (let n = 0; n < 380; n++) d[n] += rnd() * 0.45 * (1 - n / 380); // 撥（ばち）が皮を打つ音
+  let pk = 0; for (let n = 0; n < len; n++) pk = Math.max(pk, Math.abs(d[n]));
+  const k = 0.9 / (pk || 1); for (let n = 0; n < len; n++) d[n] *= k;
+  const fade = Math.floor(sr * 0.05); for (let n = 0; n < fade; n++) d[len - 1 - n] *= n / fade;
+  buf._f = sr / N;
+  PLUCKS.set(key, buf);
+  return buf;
+}
+function pluck(m, at, vol, dest, send, kind, pan) {
+  const t = AT(at), buf = pluckBuf(m, kind || 'koto'), s = AC.createBufferSource(), g = AC.createGain();
+  s.buffer = buf; s.playbackRate.value = mf(m) / buf._f; g.gain.value = vol;
+  s.connect(g); out(g, dest || SEBUS, send, pan); s.start(t);
+}
+// 鈴・鐘（金属の倍音は整数倍にならないので、ずらした周波数を重ねる）
+function bell(f, at, vol, dur, dest, send, pan) {
+  const t = AT(at), sum = AC.createGain();
+  [[1, 1, 1], [2.01, 0.5, 0.6], [2.76, 0.4, 0.4], [5.4, 0.22, 0.25], [8.93, 0.12, 0.15]].forEach(([r, a, dc]) => {
+    if (f * r > 16000) return; // 高すぎる倍音は耳に届かないので省く
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f * r;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * a, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0008, t + dur * dc);
+    o.connect(g); g.connect(sum); o.start(t); o.stop(t + dur * dc + 0.05);
+  });
+  out(sum, dest || SEBUS, send, pan);
+}
+// 太鼓：ドン（低くて丸い）／カッ（縁を打つ高い音）
+function don(at, vol, dest, send, size) {
+  const sz = size || 1;
+  tone('sine', 150, 52, 0.15 * sz, vol, at, send, dest || SEBUS);
+  tone('sine', 150 * 0.62, 48, 0.45 * sz, vol * 0.8, at, send, dest || SEBUS);
+  nz(at, 0.05, 'lowpass', 1600, 0.7, vol * 0.5, dest || SEBUS, send);
+}
+function ka(at, vol, dest, send) {
+  nz(at, 0.07, 'bandpass', 2300, 1.4, vol, dest || SEBUS, send);
+  tone('sine', 680, 380, 0.05, vol * 0.5, at, send, dest || SEBUS);
+}
+// 拍子木・木魚のようなコッという音
+function mokku(at, f, vol, dest, send) {
+  tone('sine', f, f * 0.6, 0.05, vol, at, send, dest || SEBUS);
+  nz(at, 0.025, 'bandpass', f * 2.6, 1.8, vol * 0.7, dest || SEBUS, send);
+}
+// 篠笛（息のノイズと、少し遅れて入るビブラート）
+function flute(m, at, dur, vol, dest, send, pan) {
+  const t = AT(at), f = mf(m), o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), g2 = AC.createGain();
+  const lfo = AC.createOscillator(), lg = AC.createGain();
+  o.type = 'sine'; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f * 2; g2.gain.value = 0.22;
+  lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.007, t + 0.35);
+  lfo.connect(lg); lg.connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.setTargetAtTime(0, t + dur, 0.07);
+  o.connect(g); o2.connect(g2); g2.connect(g); out(g, dest || SEBUS, send, pan);
+  nz(at, 0.22, 'bandpass', f * 2.2, 5, vol * 0.5, dest || SEBUS, send);
+  o.start(t); o2.start(t); lfo.start(t); const e = t + dur + 0.5; o.stop(e); o2.stop(e); lfo.stop(e);
+}
+// 低くゆっくり響く土台（笙のような持続音）
+function pad(m, at, dur, vol, dest) {
+  const t = AT(at), g = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.6); g.gain.setTargetAtTime(0, t + dur - 0.3, 0.35);
+  [-6, 6].forEach(c => { const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.value = mf(m); o.detune.value = c; o.connect(g); o.start(t); o.stop(t + dur + 2); });
+  g.connect(lp); lp.connect(dest);
+}
+function duck(a, rel) {
+  if (!BGMDUCK) return;
+  const t = AC.currentTime + AT0;
+  BGMDUCK.gain.cancelScheduledValues(t); BGMDUCK.gain.setTargetAtTime(a, t, 0.012); BGMDUCK.gain.setTargetAtTime(1, t + 0.14, rel || 0.3);
+}
+
+// ---------- BGM ----------
+const ROOTS = [0, 0, 2, 3, 0, 0, -1, 3]; // 各小節の低音（音階の何番目か）
+const ARP = [[0, 2, 4, 2, 5, 4, 2, 1], [0, 4, 2, 5, 4, 2, 7, 5]];
+const MEL = [
+  [0, 3, 3], [4, 5, 2], [6, 4, 2], [8, 3, 4], [12, 2, 2], [14, 1, 2],
+  [16, 0, 6], [24, 1, 2], [26, 2, 2], [28, 3, 4],
+  [32, 3, 3], [36, 5, 2], [38, 6, 2], [40, 5, 4], [44, 4, 2], [46, 3, 2],
+  [48, 4, 4], [52, 3, 2], [54, 2, 2], [56, 1, 4], [60, 0, 4],
+  [64, 3, 2], [66, 3, 2], [68, 5, 4], [72, 6, 4], [76, 5, 2], [78, 4, 2],
+  [80, 3, 4], [84, 2, 2], [86, 3, 2], [88, 4, 6], [94, 3, 2],
+  [96, 5, 3], [100, 7, 2], [102, 6, 2], [104, 5, 4], [108, 4, 2], [110, 3, 2],
+  [112, 2, 4], [116, 1, 2], [118, 0, 2], [120, 0, 8]
+];
+const MELMAP = {}; MEL.forEach(([s, d, l]) => { MELMAP[s] = [d, l]; });
+// 花火大会（6小節）用：後半を「盛り上がって、主音（ニ）に着地」する終わり方に差し替え
+const MELF = {};
+MEL.filter(e => e[0] < 64).concat([[64, 5, 2], [66, 5, 2], [68, 6, 4], [72, 7, 4], [76, 6, 2], [78, 5, 2], [80, 4, 2], [82, 3, 2], [84, 2, 4], [88, 1, 2], [90, 0, 6]]).forEach(([s, d, l]) => { MELF[s] = [d, l]; });
+// 制限時間60秒にぴったり合わせる：プレイ中の50秒＝24小節（8小節ループ×3）、花火大会の10秒＝6小節
+const BPM = {title: 72, end: 68, play: 115.2, fes: 144};
+const PLAY_STEPS = 24 * 16, FES_STEPS = 6 * 16, PLAY_END = 50, FES_END = 60;
+const BGM = {on: false, step: 0, pos: 0, nextT: 0, timer: 0, heat: 0, mode: ''};
+// 1ステップ（16分音符）の長さ。連鎖の一瞬の停止や設定画面でゲーム内の時間が止まった分は、
+// 曲のテンポをほんの少し伸び縮みさせて、区切り（50秒・60秒）にぴったり着くよう合わせ込む
+function stepLen(mode, now) {
+  const nom = 60 / BPM[mode] / 4;
+  if (mode !== 'play' && mode !== 'fes') return nom;
+  const total = mode === 'play' ? PLAY_STEPS : FES_STEPS, endT = mode === 'play' ? PLAY_END : FES_END;
+  const S = total - BGM.pos;
+  if (S <= 0) return nom * 1.2;
+  const R = endT - (playSec + (BGM.nextT - now));
+  return nom * Math.min(1.2, Math.max(0.85, R / (S * nom)));
+}
+function bgmStart() {
+  if (!AC || BGM.on) return;
+  BGM.on = true; BGM.nextT = AC.currentTime + 0.1;
+  BGM.timer = setInterval(() => bgmTick(), 40);
+}
+function bgmStep(s, t, mode) {
+  const bar = (s >> 4) & 7, k = s & 15, r = ROOTS[bar], B = BGMBUS, P = BGM.pos;
+  if (mode === 'fes' && P > FES_STEPS) return; // 60秒を過ぎた分は鳴らさない
+  const amb = mode === 'title' || mode === 'end', fes = mode === 'fes', heat = BGM.heat > 0 && mode === 'play';
+  const at = t - AT0 - AC.currentTime; // AT() が足す分を引いて、絶対時刻 t に揃える
+  const beat = 60 / BPM[mode];
+  // フィナーレ（60秒ちょうど）：主音の和音を全員で鳴らして終わる
+  if (fes && P === FES_STEPS) {
+    [0, 3, 5, 8].forEach((d, i) => pluck(dm(d), at + i * 0.014, 0.5, B, 0.5, 'koto', (i - 1.5) * 0.3));
+    pluck(dm(5), at, 0.4, B, 0.4, 'sham'); pluck(dm(-5), at, 0.6, B, 0.2, 'bass');
+    don(at, 0.7, B, 0.3, 1.6); don(at + 0.02, 0.4, B, 0.3, 1.2);
+    bell(mf(dm(10)), at, 0.12, 2.6, B, 0.7); flute(dm(5), at, 1.8, 0.2, B, 0.7);
+    pad(dm(-5), at, 3, 0.06, B); pad(dm(-2), at, 3, 0.05, B); pad(dm(0), at, 3, 0.05, B);
+    return;
+  }
+  // 低音と和音のパッド（根音・5度・オクターブ）
+  if (k === 0) {
+    const bm = dm(r - 5), vp = amb ? 0.05 : 0.032;
+    pluck(bm, at, amb ? 0.28 : 0.5, B, 0.15, 'bass');
+    if (!amb) pluck(dm(r), at, 0.14, B, 0.2, 'koto', -0.25);
+    pad(bm, at, beat * 4.3, vp, B); pad(dm(r - 2), at, beat * 4.3, vp, B); pad(dm(r), at, beat * 4.3, vp * 0.8, B);
+  }
+  if (!amb && (k === 6 || k === 8 || (fes && k === 14))) pluck(dm(r - 5), at, k === 8 ? 0.34 : 0.22, B, 0.12, 'bass');
+  // 琴のアルペジオ（音の高さで左右に振り、強拍には5度下を重ねて和音にする）
+  const arp = ARP[bar & 1], ai = k >> 1, ad = r + arp[ai] + 5, pn = (arp[ai] - 3) / 9;
+  if (amb) { if (k % 4 === 0) { pluck(dm(ad), at, 0.2, B, 0.55, 'koto', pn); if (k === 0) pluck(dm(ad - 3), at, 0.14, B, 0.5, 'koto', -pn); } }
+  else if (k % 2 === 0) {
+    pluck(dm(ad), at, k % 4 === 0 ? 0.24 : 0.16, B, 0.35, 'koto', pn);
+    if (k % 8 === 0) pluck(dm(ad - 3), at, 0.17, B, 0.3, 'koto', -pn);
+    if (k === 4 || k === 12) pluck(dm(ad + 2), at, 0.1, B, 0.3, 'koto', pn * 0.5);
+  } else if (heat || fes) pluck(dm(ad + 5), at, 0.07, B, 0.4, 'koto', -pn); // 16分の裏を細かく
+  // メロディ：タイトルは篠笛、プレイ中は篠笛＋琴、連鎖中は三味線も加わり、花火大会は全員
+  const m = (fes ? MELF : MELMAP)[s];
+  if (m) {
+    const dur = m[1] * beat / 4, d0 = m[0];
+    if (mode === 'title') flute(dm(d0), at, dur * 0.95, 0.2, B, 0.6);
+    else if (!amb) {
+      flute(dm(d0), at, dur * 0.95, fes ? 0.17 : 0.11, B, 0.5);
+      pluck(dm(d0 + 5), at, fes ? 0.3 : 0.22, B, 0.4, 'koto', 0.2);
+      pluck(dm(d0 + 2), at, fes ? 0.16 : 0.1, B, 0.4, 'koto', -0.2); // 下に3度ほど重ねて厚みを出す
+    }
+    if (heat || fes) { pluck(dm(d0 + 5), at, fes ? 0.5 : 0.4, B, 0.3, 'sham', -0.1); pluck(dm(d0), at, 0.16, B, 0.3, 'koto', 0.3); }
+    if (fes) flute(dm(d0 + 5), at, dur * 0.95, 0.1, B, 0.4, 0.25);
+  }
+  // 太鼓と拍子木
+  if (mode === 'title') { if (k === 0 && (bar & 1) === 0) don(at, 0.2, B, 0.4, 1.4); }
+  else if (mode === 'play') {
+    if (k === 0) don(at, heat ? 0.4 : 0.28, B, 0.15); if (k === 8) don(at, heat ? 0.3 : 0.2, B, 0.15);
+    if (k % 4 === 2) mokku(at, k === 10 ? 1100 : 950, 0.05, B, 0.15);
+    if (k === 6 || k === 14) ka(at, heat ? 0.09 : 0.05, B);
+  } else if (fes) {
+    const fill = (bar === 2 || bar === 5) && k >= 12;
+    if (fill) { if (k === 12 || k === 13) ka(at, 0.2, B); else don(at, 0.5, B, 0.2); }
+    else {
+      if (k === 0 || k === 4 || k === 8 || k === 10) don(at, k === 0 ? 0.55 : 0.4, B, 0.2);
+      if (k === 2 || k === 6 || k === 12 || k === 14) ka(at, 0.15, B);
+    }
+    if (k % 2 === 1) mokku(at, 1100, 0.04, B);
+  }
+  // 鈴：2小節ごとのおはやし（花火大会は毎小節）
+  if (k === 0 && !amb && ((bar & 1) === 0 || fes)) bell(mf(dm(10 + (bar >> 1))), at, 0.07, 1.2, B, 0.6, bar % 2 ? -0.4 : 0.4);
+}
+function bgmTick(until) {
+  if (!AC || !BGM.on) return;
+  const now = AC.currentTime + AT0;
+  const rm = bgmMode();
+  if (!cfg.bgm) { BGM.nextT = now + 0.1; return; }
+  if (AC.state === 'running' && until === undefined) {
+    // 画面切り替えなどで止まっていた分は取り戻さず、今から再開する
+    if (BGM.nextT < now - 0.05) BGM.nextT = now + 0.05;
+  }
+  // 場面が変わったら曲を頭から。プレイ中→花火大会は、曲の区切り（24小節め）でそのままつなぐ
+  if (rm === 'title' || rm === 'end') {
+    if (BGM.mode !== rm) {
+      // ゲーム終了直後は、フィナーレの余韻が消えるまで次の曲を始めない
+      if (rm === 'end' && (BGM.mode === 'play' || BGM.mode === 'fes')) BGM.nextT = Math.max(BGM.nextT, now + 3.2);
+      BGM.mode = rm; BGM.pos = 0; BGM.step = 0;
+    }
+  }
+  else if (BGM.mode !== 'play' && BGM.mode !== 'fes') { BGM.mode = 'play'; BGM.pos = 0; BGM.step = 0; }
+  const lim = until !== undefined ? until : now + 0.3;
+  while (BGM.nextT < lim) {
+    if (BGM.mode === 'play' && (rm === 'fes' || (rm === 'play' && BGM.pos >= PLAY_STEPS && playSec + BGM.nextT - now >= PLAY_END - 0.1))) {
+      BGM.mode = 'fes'; BGM.pos = 0; BGM.step = 0;
+    }
+    const mode = BGM.mode, len = stepLen(mode, now);
+    bgmStep(BGM.step, BGM.nextT, mode);
+    if (BGM.heat > 0) BGM.heat = Math.max(0, BGM.heat - len);
+    BGM.nextT += len; BGM.step = (BGM.step + 1) & 127; BGM.pos++;
+  }
+  // あかりが減るほど、こもった暗い音になる
+  const fr = over ? 1 : Math.min(1, fuel / FUEL_LOW);
+  BGMLP.frequency.setTargetAtTime(700 * Math.pow(22, fr), AC.currentTime + AT0, 0.2);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!AC) return;
+  if (document.visibilityState === 'hidden') AC.suspend().catch(() => {});
+  else AC.resume().catch(() => {});
+});
+// 最初のタップで音を使えるようにする（モバイルの自動再生制限対策）
+['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => audio(), {passive: true, capture: true}));
+
+// ---------- 効果音 ----------
+const clickOut = () => { if (sndOn()) mokku(0, 640, 0.14); };
+const dropSnd = () => { if (!sndOn()) return; tone('sine', 230, 110, 0.08, 0.34); nz(0, 0.05, 'lowpass', 700, 0.7, 0.14); };
+// マグネットがハマる「コッ」：木の芯＋低い響き
+const clickIn = () => {
+  if (!sndOn()) return;
+  tone('sine', 330, 90, 0.1, 0.55); mokku(0, 880, 0.2);
+  tone('triangle', 1500, 1000, 0.035, 0.08, 0, true);
+};
+const denySnd = () => { if (sndOn()) { tone('sine', 250, 140, 0.13, 0.16); mokku(0, 420, 0.1); } };
+// 残り5秒のカウント。最後の1秒は少し高く
+const tickSnd = left => { if (!sndOn()) return; mokku(0, left <= 1 ? 1500 : 1150, 0.2); if (left <= 1) mokku(0.1, 1500, 0.14); };
+const startSnd = () => { if (!sndOn()) return; don(0, 0.45); bell(mf(dm(10)), 0.05, 0.1, 1.4, null, 0.6); };
+const levelSnd = () => { if (!sndOn()) return; for (let j = 0; j < 5; j++) pluck(dm(5 + j), j * 0.04, 0.3, null, 0.4, 'koto'); };
+const timeUpSnd = () => {
+  if (!sndOn()) return;
+  duck(0.3, 1.2);
+  don(0, 0.6, null, 0.3, 1.5);
+  bell(mf(50), 0.02, 0.22, 2.8, null, 0.7);
+  // BGMがオフのときは、終わりの和音をこちらで鳴らす
+  if (!cfg.bgm) [0, 3, 5, 8].forEach((d, i) => pluck(dm(d), i * 0.014, 0.45, null, 0.5, 'koto', (i - 1.5) * 0.3));
+};
+// タワーがいっぱいになって終わったとき：下がっていく琴と低い鐘
+const endSnd = () => {
+  if (!sndOn()) return;
+  duck(0.25, 0.9);
+  [5, 3, 2, 0].forEach((d, j) => pluck(dm(d), j * 0.22, 0.4, null, 0.6, 'koto'));
+  bell(mf(50), 0.05, 0.18, 2.5, null, 0.7); don(0.9, 0.4, null, 0.3, 1.5);
+};
+// 花火大会のはじまり：太鼓の連打と琴の駆け上がり
+const fesSnd = () => {
+  if (!sndOn()) return;
+  duck(0.35, 0.5);
+  for (let j = 0; j < 6; j++) don(j * 0.085, 0.25 + j * 0.06, null, 0.25);
+  don(0.55, 0.62, null, 0.35, 1.4);
+  [5, 7, 8, 10, 12, 13].forEach((d, j) => pluck(dm(d), j * 0.05, 0.3, null, 0.5, 'koto'));
+  bell(mf(dm(15)), 0.5, 0.12, 1.8, null, 0.7);
+};
+// 連鎖の音：連鎖ごとに音階を1段ずつ上がり、段数が増えるほど太鼓・琴の駆け上がり・鈴のきらめきが重なっていく。
 // 消える瞬間にはパネルが1枚ずつ「ポポポッ」とはじける
 function chainSnd(ch, n) {
-  if (!AC || !cfg.snd) return;
-  const root = scaleNote(Math.min(ch - 1, 11) + 2);
-  tone('triangle', mf(root), mf(root) * 1.005, 0.2, 0.34, 0, true);
-  tone('square', mf(root + 7), mf(root + 7), 0.11, 0.07, 0, true);
-  if (ch >= 2) {
-    tone('sine', mf(root - 12) * 0.75, mf(root - 12) * 1.3, 0.16, 0.26);
-    tone('triangle', mf(root + 12), mf(root + 12), 0.18, 0.13, 0.05, true);
-  }
-  if (ch >= 3) [0, 4, 7, 12].forEach((d, j) => tone('sine', mf(root + 12 + d), mf(root + 12 + d), 0.14, 0.1, 0.07 + j * 0.045, true));
+  if (!sndOn()) return;
+  if (ch >= 2) { BGM.heat = Math.max(BGM.heat, 7); duck(ch >= 4 ? 0.4 : 0.55, 0.35); }
+  const root = 5 + Math.min(ch - 1, 9);
+  pluck(dm(root), 0, 0.5, null, 0.45, 'koto');
+  pluck(dm(root), 0, 0.2, null, 0.3, 'sham');
+  bell(mf(dm(root + 5)), 0.01, 0.07, 0.9, null, 0.6);
+  if (ch >= 2) { don(0, 0.4, null, 0.2); pluck(dm(root + 2), 0.05, 0.3, null, 0.45, 'koto'); }
+  if (ch >= 3) [0, 2, 4, 5].forEach((d, j) => pluck(dm(root + d + 2), 0.07 + j * 0.045, 0.26, null, 0.5, 'koto'));
   if (ch >= 5) {
-    tone('sawtooth', mf(root - 24), mf(root - 24) * 0.98, 0.4, 0.1);
-    for (let j = 0; j < 7; j++) tone('sine', mf(root + 24 + PENTA[j % 5]), mf(root + 24 + PENTA[j % 5]), 0.09, 0.06, 0.22 + j * 0.035, true);
+    bell(mf(dm(root - 10)), 0.02, 0.2, 2.4, null, 0.7);
+    for (let j = 0; j < 7; j++) bell(mf(dm(root + 7 + j)), 0.22 + j * 0.035, 0.05, 0.5, null, 0.6);
   }
   const pops = Math.min(n, 10);
-  for (let j = 0; j < pops; j++) { const m = root + 12 + j; tone('sine', mf(m), mf(m) * 1.5, 0.06, 0.15, 0.27 + j * 0.032, true); }
+  for (let j = 0; j < pops; j++) bell(mf(dm(root + 3 + j)), 0.27 + j * 0.032, 0.06, 0.28, null, 0.5);
 }
+// 揃えた瞬間のきらめき（鈴）
 function joinSnd(n) {
-  if (!AC || !cfg.snd) return;
-  [0, 4, 7, 12, 16].slice(0, 2 + Math.min(n, 3)).forEach((d, j) => tone('triangle', mf(84 + d), mf(84 + d) * 1.02, 0.1, 0.14, j * 0.04, true));
+  if (!sndOn()) return;
+  for (let j = 0; j < 2 + Math.min(n, 3); j++) bell(mf(dm(10 + j)), j * 0.045, 0.08, 0.5, null, 0.5);
 }
+// 花火：笛の上昇音→ドーン→パチパチ
 function boom(ch) {
-  if (!AC || !MASTER || !cfg.snd) return;
-  const t = AC.currentTime, len = 0.7, buf = AC.createBuffer(1, Math.floor(AC.sampleRate * len), AC.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-  const src = AC.createBufferSource(), lp = AC.createBiquadFilter(), gn = AC.createGain();
-  src.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 500 + ch * 60; gn.gain.value = 0.55;
-  src.connect(lp); lp.connect(gn); gn.connect(MASTER); src.start(t + 0.15);
-  for (let i = 0; i < 8 + ch * 2; i++) tone('square', 2200 + Math.random() * 2200, 1600, 0.02, 0.035, 0.55 + Math.random() * 0.7, true);
+  if (!sndOn()) return;
+  tone('sine', 700, 2400, 0.15, 0.05, 0);
+  const t = 0.15;
+  duck(0.6, 0.4);
+  tone('sine', 120, 38, 0.5, 0.5, t); tone('sine', 70, 35, 0.6, 0.35, t);
+  nz(t, 0.7, 'lowpass', 500 + ch * 60, 0.7, 0.55, null, 0.25);
+  for (let i = 0; i < 8 + ch * 2; i++) nz(0.55 + Math.random() * 0.7, 0.025, 'bandpass', 2600 + Math.random() * 3000, 2, 0.07, null, 0.5);
 }
-// マグネットがハマる「カチッ」：低い芯＋高いカチ
-const clickIn = () => { tone('sine', 300, 80, 0.08, 0.6); tone('square', 3600, 1900, 0.02, 0.16); tone('triangle', 1200, 900, 0.03, 0.12); };
+// ===== AUDIO END =====
 
 // 磁石：そろう位置に近づくほど指の動きが重くなり、近くで力を抜くと吸い寄せられて「カチッ」と座る。
 // 力の変化はなめらかなので、強くなぞれば段差なく通り抜けられる
@@ -1268,8 +1589,8 @@ function goTitle() {
   $('title').hidden = false;
   document.body.classList.add('titling');
 }
-$('go').onclick = () => { audio(); newGame(); };
-$('again').onclick = () => { audio(); newGame(); };
+$('go').onclick = () => { audio(); newGame(); startSnd(); };
+$('again').onclick = () => { audio(); newGame(); startSnd(); };
 $('toTitle').onclick = goTitle;
 $('sTitle').onclick = goTitle;
 $('howb').onclick = () => { $('help').hidden = false; };
