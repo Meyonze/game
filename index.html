@@ -49,7 +49,7 @@ G.forEach(function(g,i){
   var b=document.createElement('button');
   b.className='cover';b.style.setProperty('--c',g.c);b.style.setProperty('--d',g.d);if(g.i)b.style.setProperty('--img','url('+g.i+')');
   var sp=document.createElement('span');sp.textContent=g.t;b.appendChild(sp);
-  b.onclick=function(){pick(i,true)};
+  b.onclick=function(){if(i===sel){location.href=G[i].h;return}pick(i,true)};
   row.appendChild(b);
 });
 function pick(i,smooth){
