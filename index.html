@@ -7,40 +7,32 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{--c:#f6a04d;--d:#d9482b}
-html,body{height:100%}
-body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP',sans-serif;display:flex;flex-direction:column;overflow:hidden}
-.top{display:flex;justify-content:space-between;align-items:center;padding:max(16px,env(safe-area-inset-top)) 20px 8px;position:relative;z-index:2}
-.top h1{font-size:13px;letter-spacing:.2em;color:#cfe0f5;font-weight:700}
+body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP',sans-serif;min-height:100vh}
+.top{display:flex;justify-content:space-between;align-items:center;padding:max(14px,env(safe-area-inset-top)) 18px 6px;position:relative;z-index:2}
+.top h1{font-size:12px;letter-spacing:.2em;color:#cfe0f5;font-weight:700}
 .top span{font-size:11px;color:#8fa3bd;letter-spacing:.1em}
-.hero{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 22px 22px;margin-top:-44px;padding-top:44px;overflow:hidden;background:linear-gradient(160deg,var(--c) 0%,var(--d) 55%,#0b0f15 130%);transition:background .3s}
-.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 60% at 80% 20%,rgba(255,255,255,.28),transparent 60%),linear-gradient(to bottom,rgba(11,15,21,0) 40%,#0b0f15 100%)}
+.hero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:46px 18px 16px;margin-top:-34px;overflow:hidden;background:linear-gradient(160deg,var(--c) 0%,var(--d) 60%,#0b0f15 140%);transition:background .3s}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 85% 0%,rgba(255,255,255,.28),transparent 60%),linear-gradient(to bottom,rgba(11,15,21,0) 45%,#0b0f15 100%)}
 .hero>*{position:relative}
-.hero .tag{font-size:11px;letter-spacing:.2em;color:rgba(255,255,255,.8);margin-bottom:8px}
-.hero h2{font-size:38px;line-height:1.15;font-weight:800;text-shadow:0 3px 14px rgba(0,0,0,.45);margin-bottom:18px;overflow-wrap:anywhere}
-.play{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;background:#fff;color:#10151c;font-weight:800;font-size:16px;letter-spacing:.08em;padding:13px 34px 13px 26px;border-radius:999px;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.hero h2{font-size:24px;line-height:1.15;font-weight:800;text-shadow:0 3px 12px rgba(0,0,0,.45);overflow-wrap:anywhere;min-width:0}
+.play{flex:none;display:inline-flex;align-items:center;gap:8px;background:#fff;color:#10151c;font-weight:800;font-size:15px;letter-spacing:.08em;padding:11px 24px 11px 18px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .play:active{transform:scale(.96)}
-.play i{width:0;height:0;border-left:13px solid #10151c;border-top:8px solid transparent;border-bottom:8px solid transparent}
-.shelf{padding:14px 0 max(18px,env(safe-area-inset-bottom));background:#0b0f15}
-.shelf p{font-size:12px;color:#8fa3bd;letter-spacing:.12em;padding:0 20px 10px}
-.row{display:flex;gap:12px;overflow-x:auto;padding:20px 20px 16px;scroll-snap-type:x proximity;scrollbar-width:none}
-.row::-webkit-scrollbar{display:none}
-.cover{flex:0 0 112px;height:150px;border-radius:12px;position:relative;overflow:hidden;cursor:pointer;scroll-snap-align:center;background:linear-gradient(155deg,var(--c),var(--d));box-shadow:0 6px 14px rgba(0,0,0,.5);opacity:.62;transition:transform .2s,opacity .2s,box-shadow .2s;border:0;color:#fff;text-align:left;font:inherit}
-.cover::before{content:"";position:absolute;inset:0;background:radial-gradient(80% 50% at 80% 10%,rgba(255,255,255,.3),transparent 60%),linear-gradient(to top,rgba(0,0,0,.65),transparent 60%)}
-.cover span{position:absolute;left:10px;right:10px;bottom:10px;font-size:15px;font-weight:800;line-height:1.2;text-shadow:0 2px 6px rgba(0,0,0,.5);overflow-wrap:anywhere}
-.cover.on{opacity:1;transform:translateY(-6px) scale(1.06);box-shadow:0 0 0 3px #fff,0 12px 24px rgba(0,0,0,.6)}
+.play i{width:0;height:0;border-left:11px solid #10151c;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px max(18px,env(safe-area-inset-bottom))}
+.cover{height:92px;border-radius:12px;position:relative;overflow:hidden;cursor:pointer;background:linear-gradient(155deg,var(--c),var(--d));opacity:.6;transition:transform .15s,opacity .15s,box-shadow .15s;border:0;color:#fff;text-align:left;font:inherit;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+.cover::before{content:"";position:absolute;inset:0;background:radial-gradient(80% 90% at 90% 0%,rgba(255,255,255,.3),transparent 60%),linear-gradient(to top,rgba(0,0,0,.6),transparent 70%)}
+.cover span{position:absolute;left:11px;right:8px;bottom:9px;font-size:14px;font-weight:800;line-height:1.2;text-shadow:0 2px 6px rgba(0,0,0,.5);overflow-wrap:anywhere}
+.cover.on{opacity:1;box-shadow:0 0 0 3px #fff,0 8px 18px rgba(0,0,0,.55)}
+.cover:active{transform:scale(.96)}
 </style>
 </head>
 <body>
 <div class="top"><h1>MEYONZE GAMES</h1><span id="cnt"></span></div>
 <section class="hero" id="hero">
-  <div class="tag">SELECTED</div>
   <h2 id="ht"></h2>
   <a class="play" id="play" href="#"><i></i>PLAY</a>
 </section>
-<div class="shelf">
-  <p>ライブラリ</p>
-  <div class="row" id="row"></div>
-</div>
+<div class="grid" id="row"></div>
 <script>
 var G=[{"h": "toro-mawashi/", "t": "灯籠まわし", "c": "#f6a04d", "d": "#d9482b"}, {"h": "fruits-fever.html?v=13", "t": "Fruits Fever", "c": "#ff8fb1", "d": "#e8465f"}, {"h": "squirium-buster.html", "t": "Squirium Buster", "c": "#6ee7d8", "d": "#2a7de1"}, {"h": "arcanum.html", "t": "ARCANUM", "c": "#b58cff", "d": "#5b3fd1"}, {"h": "fishescape.html", "t": "Fish Escape", "c": "#5cd0ff", "d": "#1b6fb5"}, {"h": "turn-burst.html?v=14", "t": "TURN BURST", "c": "#ffd34d", "d": "#f0702a"}, {"h": "chain-forge.html", "t": "CHAIN FORGE", "c": "#9aa7b8", "d": "#4a5a72"}, {"h": "chain-forge-rift.html?v=11", "t": "一筆で、大連鎖。", "c": "#ff7a7a", "d": "#a8224a"}, {"h": "neon-rift-duel/", "t": "NEON RIFT: DUEL", "c": "#39ffd0", "d": "#a020f0"}, {"h": "akamaru-lab/", "t": "アカマル", "c": "#ff6b5a", "d": "#c4202e"}];
 var sel=0;
@@ -62,8 +54,6 @@ function pick(i,smooth){
   document.getElementById('play').href=g.h;
   document.getElementById('cnt').textContent=(i+1)+' / '+G.length;
   [].forEach.call(row.children,function(el,j){el.classList.toggle('on',j===i)});
-  var el=row.children[i];
-  row.scrollTo({left:el.offsetLeft-(row.clientWidth-el.offsetWidth)/2,behavior:smooth?'smooth':'auto'});
 }
 pick(sel,false);
 </script>
