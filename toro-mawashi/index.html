@@ -125,6 +125,12 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
 .help p,.help li{font-size:14.5px;line-height:1.65;color:#ece2d4}
 .help ul{margin:0;padding-left:1.15em}
 .help p{margin:0}
+.help .more{margin-top:12px;border-top:1px solid rgba(246,194,91,.16);padding-top:4px}.help .more summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700;color:var(--acc)}.help .more ul{margin-bottom:6px}.help .more summary::-webkit-details-marker{display:none}.help .more summary::before{content:'▸';margin-right:6px;transition:transform .2s}.help .more[open] summary::before{transform:rotate(90deg)}.help .more summary::after{content:'タップで開く';margin-left:8px;font-weight:500;font-size:12px;color:var(--mute)}.help .more[open] summary::after{content:''}
+.help .row{margin-top:14px}
+.cfg h3{margin-bottom:4px}.cfg label{margin-top:4px}.cfg input[type=range]{height:34px}
+.cfg .sws{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.cfg .sw{margin-top:0;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:12px}
+.cfg .skin{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}.cfg .seg{margin-top:0;width:min(190px,60%)}.cfg .seg button{min-height:38px}
+.cfg .row{margin-top:14px}.cfg .row button{flex:1;padding-left:8px;padding-right:8px}
 .pts{width:100%;border-collapse:collapse;margin:6px 0 4px;font-size:14px}
 .pts td{padding:8px 6px;border-bottom:1px solid rgba(246,194,91,.16);vertical-align:top}
 .pts td:last-child{text-align:right;font:700 14px "Kaisei Decol",serif;color:#fff1d6}
@@ -190,23 +196,18 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
 <div id="streak" hidden></div>
 <div id="fuel"><div class="fl"></div><i><b id="fuelB"></b></i><span>あかり</span></div>
 <div id="pop"></div>
-<div id="set" class="ov" hidden><div class="card sheet">
-  <h3>操作の設定<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">一時停止中</small></h3>
-  <label for="sTurn">段の回転の重さ <output id="oTurn"></output></label>
+<div id="set" class="ov" hidden><div class="card sheet cfg">
+  <h3>設定<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">一時停止中</small></h3>
+  <label for="sTurn">段の重さ <output id="oTurn"></output></label>
   <input id="sTurn" type="range" min="0.5" max="2.5" step="0.1">
-  <div class="ends"><span>軽い</span><span>重い</span></div>
-  <label for="sAuto">自動回転の速さ <output id="oAuto"></output></label>
+  <label for="sAuto">自動回転 <output id="oAuto"></output></label>
   <input id="sAuto" type="range" min="0" max="10" step="1">
-  <div class="ends"><span>止める</span><span>速い</span></div>
-  <label for="sOrb">手で回すときの速さ <output id="oOrb"></output></label>
+  <label for="sOrb">視点を回す速さ <output id="oOrb"></output></label>
   <input id="sOrb" type="range" min="3" max="20" step="1">
-  <div class="ends"><span>遅い</span><span>速い</span></div>
-  <label class="sw" for="sBgm">BGM <input id="sBgm" type="checkbox"></label>
-  <label class="sw" for="sSnd">効果音 <input id="sSnd" type="checkbox"></label>
-  <div class="skin"><span>せり上げボタンの位置</span><div class="seg" id="sSide"><button data-v="l">左下</button><button data-v="r">右下</button></div></div>
-  <div class="skin"><span>ならすボタンの位置</span><div class="seg" id="sLvSide"><button data-v="l">左下</button><button data-v="r">右下</button></div></div>
-  <div class="row"><button id="sDef">初期値に戻す</button><button id="sOk" class="pri">閉じる</button></div>
-  <div class="row" style="margin-top:10px"><button id="sTitle">タイトルへ戻る</button></div>
+  <div class="sws"><label class="sw" for="sBgm">BGM <input id="sBgm" type="checkbox"></label><label class="sw" for="sSnd">効果音 <input id="sSnd" type="checkbox"></label></div>
+  <div class="skin"><span>せり上げ</span><div class="seg" id="sSide"><button data-v="l">左下</button><button data-v="r">右下</button></div></div>
+  <div class="skin"><span>ならす</span><div class="seg" id="sLvSide"><button data-v="l">左下</button><button data-v="r">右下</button></div></div>
+  <div class="row"><button id="sDef">初期値</button><button id="sTitle">タイトルへ</button><button id="sOk" class="pri">閉じる</button></div>
 </div></div>
 <div id="title" class="ov">
   <div class="tbox">
@@ -221,27 +222,28 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
 <div id="help" class="ov" hidden><div class="card sheet help">
   <h3>あそびかた</h3>
   <ul>
-    <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえると消えます。光った位置で<b>ゆっくり止める</b>とカチッと消えます。速くなぞると通り過ぎます。</li>
-    <li>消えている最中に、どこかで別のパネルがそろうと<b>連鎖</b>（場所はどこでもOK）。消えかけのパネルに、回した段のパネルを足すと<b>追い消し</b>（1つの塊に3回まで）。</li>
-    <li>得点になるのは<b>見えている側</b>で消えた分だけ。裏側で消えても0点です。</li>
-    <li>段を回すと灯籠の<b>あかり</b>が弱まり、パネルを消すと戻ります。あかりが弱いとまわりが暗くなり、段が重くなります。ムダに回さず、狙って消すのがコツ。</li>
-    <li>制限時間は<b>1分</b>。塔はせり上がってきて、てっぺんが埋まったまま3秒たつとその時点でおしまい。</li>
-    <li>塔が高く積み上がっているほど<b>ギリギリボーナス</b>（×1.5／×2）。ラスト10秒は<b>花火大会</b>で得点2倍！</li>
+    <li>段を<b>左右になぞって回し</b>、同じ色を<b>縦か横に3つ</b>そろえて消す</li>
+    <li>消えている間に別の場所がそろうと<b>連鎖</b></li>
+    <li>回すと灯籠の<b>あかり</b>が減り、消すと戻る。減ると段が重くなる</li>
+    <li>制限時間は<b>1分</b>。てっぺんが埋まったまま3秒でおしまい</li>
+    <li><b>せり上げ</b>ボタン：押している間、早送り</li>
+    <li><b>ならす</b>ボタン：段の高さをそろえる</li>
   </ul>
-  <h3>ボタン</h3>
-  <ul>
-    <li><b>せり上げ</b>：押している間、早送り　<b>ならす</b>：上の段の高さをそろえる（1回につきあかりを2使います）</li>
-  </ul>
-  <h3>得点</h3>
-  <p>一度にたくさん消すほど大きく伸びます。連鎖すると連鎖数倍。ギリギリボーナス・花火大会の倍率もかけ算されます。</p>
-  <table class="pts"><tbody>
-    <tr><td>3枚</td><td>30点</td></tr>
-    <tr><td>4枚</td><td>80点</td></tr>
-    <tr><td>5枚</td><td>150点</td></tr>
-    <tr><td>6枚</td><td>240点</td></tr>
-    <tr><td>追い消し</td><td>1枚ごと +60点</td></tr>
-  </tbody></table>
-  <div class="row" style="margin-top:18px"><button id="howOk" class="pri">閉じる</button></div>
+  <details class="more"><summary>得点のしくみ</summary>
+    <ul>
+      <li>得点は<b>見えている側</b>で消えた分だけ</li>
+      <li>連鎖すると<b>連鎖数倍</b>。塔が高いほど<b>ギリギリボーナス</b>（×1.5／×2）、ラスト10秒は<b>花火大会</b>で×2</li>
+      <li>消えかけのパネルに回した段のパネルを足すと<b>追い消し</b>（1つの塊に3回まで）</li>
+    </ul>
+    <table class="pts"><tbody>
+      <tr><td>3枚</td><td>30点</td></tr>
+      <tr><td>4枚</td><td>80点</td></tr>
+      <tr><td>5枚</td><td>150点</td></tr>
+      <tr><td>6枚</td><td>240点</td></tr>
+      <tr><td>追い消し</td><td>1枚ごと +60点</td></tr>
+    </tbody></table>
+  </details>
+  <div class="row"><button id="howOk" class="pri">閉じる</button></div>
 </div></div>
 <div id="rankv" class="ov" hidden><div class="card sheet">
   <h3>ランキング<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">このブラウザのTOP 10</small></h3>
@@ -998,7 +1000,7 @@ let cfg = {...DEF};
 try { const sv = JSON.parse(localStorage.getItem('tower-cfg3') || '{}'); if (sv && sv.side && !sv.lvSide) sv.lvSide = sv.side; Object.assign(cfg, sv); } catch (e) {}
 cfg.skin = 0; // パネルのデザインは組子格子に固定
 function applyCfg(save) {
-  $('sTurn').value = cfg.turn; $('sOrb').value = cfg.orb; $('sAuto').value = cfg.auto; $('sSnd').checked = !!cfg.snd; $('sBgm').checked = !!cfg.bgm; try { applyAudioCfg(); } catch (e) {} document.querySelectorAll('#sSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.side)); $('raise').classList.toggle('r', cfg.side === 'r'); document.querySelectorAll('#sLvSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.lvSide)); $('level').classList.toggle('r', cfg.lvSide === 'r'); $('level').classList.toggle('solo', cfg.lvSide !== cfg.side); $('oAuto').textContent = cfg.auto;
+  $('sTurn').value = cfg.turn; $('sOrb').value = cfg.orb; $('sAuto').value = cfg.auto; $('sSnd').checked = !!cfg.snd; $('sBgm').checked = !!cfg.bgm; try { applyAudioCfg(); } catch (e) {} document.querySelectorAll('#sSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.side)); $('raise').classList.toggle('r', cfg.side === 'r'); document.querySelectorAll('#sLvSide button').forEach(b => b.classList.toggle('on', b.dataset.v === cfg.lvSide)); $('level').classList.toggle('r', cfg.lvSide === 'r'); $('level').classList.toggle('solo', cfg.lvSide !== cfg.side); $('oAuto').textContent = +cfg.auto ? cfg.auto : '止める';
   $('oTurn').textContent = (+cfg.turn).toFixed(1); $('oOrb').textContent = cfg.orb;
   if (save) try { localStorage.setItem('tower-cfg3', JSON.stringify(cfg)); } catch (e) {}
 }
