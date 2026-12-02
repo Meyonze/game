@@ -668,7 +668,7 @@ function gameOver() {
   over = true; raising = false; $('raise').classList.remove('on'); document.body.classList.remove('fes');
   const place = recordRun();
   $('endT').textContent = timeUp ? 'タイムアップ' : 'おしまい';
-  if (timeUp) timeUpSnd();
+  if (timeUp) timeUpSnd(); else endSnd();
   $('fs').textContent = score.toLocaleString();
   $('fr').textContent = place === 1 ? 'ベスト更新！' : place ? place + '位に入りました' : 'ランク外';
   $('fc').textContent = maxChain; $('fl').textContent = level; $('ft').textContent = fmtSec(playSec);
@@ -1145,8 +1145,10 @@ function applyAudioCfg() {
 }
 
 // ---------- 部品 ----------
-function out(node, dest, send) {
-  node.connect(dest);
+function out(node, dest, send, pan) {
+  let o = node;
+  if (pan) { o = AC.createStereoPanner(); o.pan.value = pan; node.connect(o); }
+  o.connect(dest);
   if (send) { const x = AC.createGain(); x.gain.value = send === true ? 0.5 : send; node.connect(x); x.connect(SEND); }
 }
 function tone(type, f0, f1, dur, vol, at, send, dest) {
@@ -1198,13 +1200,13 @@ function pluckBuf(m, kind) {
   PLUCKS.set(key, buf);
   return buf;
 }
-function pluck(m, at, vol, dest, send, kind) {
+function pluck(m, at, vol, dest, send, kind, pan) {
   const t = AT(at), buf = pluckBuf(m, kind || 'koto'), s = AC.createBufferSource(), g = AC.createGain();
   s.buffer = buf; s.playbackRate.value = mf(m) / buf._f; g.gain.value = vol;
-  s.connect(g); out(g, dest || SEBUS, send); s.start(t);
+  s.connect(g); out(g, dest || SEBUS, send, pan); s.start(t);
 }
 // 鈴・鐘（金属の倍音は整数倍にならないので、ずらした周波数を重ねる）
-function bell(f, at, vol, dur, dest, send) {
+function bell(f, at, vol, dur, dest, send, pan) {
   const t = AT(at), sum = AC.createGain();
   [[1, 1, 1], [2.01, 0.5, 0.6], [2.76, 0.4, 0.4], [5.4, 0.22, 0.25], [8.93, 0.12, 0.15]].forEach(([r, a, dc]) => {
     if (f * r > 16000) return; // 高すぎる倍音は耳に届かないので省く
@@ -1212,7 +1214,7 @@ function bell(f, at, vol, dur, dest, send) {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * a, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0008, t + dur * dc);
     o.connect(g); g.connect(sum); o.start(t); o.stop(t + dur * dc + 0.05);
   });
-  out(sum, dest || SEBUS, send);
+  out(sum, dest || SEBUS, send, pan);
 }
 // 太鼓：ドン（低くて丸い）／カッ（縁を打つ高い音）
 function don(at, vol, dest, send, size) {
@@ -1231,14 +1233,14 @@ function mokku(at, f, vol, dest, send) {
   nz(at, 0.025, 'bandpass', f * 2.6, 1.8, vol * 0.7, dest || SEBUS, send);
 }
 // 篠笛（息のノイズと、少し遅れて入るビブラート）
-function flute(m, at, dur, vol, dest, send) {
+function flute(m, at, dur, vol, dest, send, pan) {
   const t = AT(at), f = mf(m), o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), g2 = AC.createGain();
   const lfo = AC.createOscillator(), lg = AC.createGain();
   o.type = 'sine'; o2.type = 'sine'; o.frequency.value = f; o2.frequency.value = f * 2; g2.gain.value = 0.22;
   lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.007, t + 0.35);
   lfo.connect(lg); lg.connect(o.frequency);
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.setTargetAtTime(0, t + dur, 0.07);
-  o.connect(g); o2.connect(g2); g2.connect(g); out(g, dest || SEBUS, send);
+  o.connect(g); o2.connect(g2); g2.connect(g); out(g, dest || SEBUS, send, pan);
   nz(at, 0.22, 'bandpass', f * 2.2, 5, vol * 0.5, dest || SEBUS, send);
   o.start(t); o2.start(t); lfo.start(t); const e = t + dur + 0.5; o.stop(e); o2.stop(e); lfo.stop(e);
 }
@@ -1269,6 +1271,9 @@ const MEL = [
   [112, 2, 4], [116, 1, 2], [118, 0, 2], [120, 0, 8]
 ];
 const MELMAP = {}; MEL.forEach(([s, d, l]) => { MELMAP[s] = [d, l]; });
+// 花火大会（6小節）用：後半を「盛り上がって、主音（ニ）に着地」する終わり方に差し替え
+const MELF = {};
+MEL.filter(e => e[0] < 64).concat([[64, 5, 2], [66, 5, 2], [68, 6, 4], [72, 7, 4], [76, 6, 2], [78, 5, 2], [80, 4, 2], [82, 3, 2], [84, 2, 4], [88, 1, 2], [90, 0, 6]]).forEach(([s, d, l]) => { MELF[s] = [d, l]; });
 // 制限時間60秒にぴったり合わせる：プレイ中の50秒＝24小節（8小節ループ×3）、花火大会の10秒＝6小節
 const BPM = {title: 72, end: 68, play: 115.2, fes: 144};
 const PLAY_STEPS = 24 * 16, FES_STEPS = 6 * 16, PLAY_END = 50, FES_END = 60;
@@ -1290,31 +1295,55 @@ function bgmStart() {
   BGM.timer = setInterval(() => bgmTick(), 40);
 }
 function bgmStep(s, t, mode) {
-  const bar = (s >> 4) & 7, k = s & 15, r = ROOTS[bar], B = BGMBUS;
-  if (mode === 'fes' && BGM.pos > FES_STEPS) return; // 60秒を過ぎた分は鳴らさない（最後の小節の頭だけがフィナーレ）
+  const bar = (s >> 4) & 7, k = s & 15, r = ROOTS[bar], B = BGMBUS, P = BGM.pos;
+  if (mode === 'fes' && P > FES_STEPS) return; // 60秒を過ぎた分は鳴らさない
   const amb = mode === 'title' || mode === 'end', fes = mode === 'fes', heat = BGM.heat > 0 && mode === 'play';
   const at = t - AT0 - AC.currentTime; // AT() が足す分を引いて、絶対時刻 t に揃える
-  // 低音：足元をそろえる
-  if (k === 0) { pluck(dm(r - 5), at, amb ? 0.28 : 0.5, B, 0.15, 'bass'); pad(dm(r - 5), at, 60 / BPM[mode] * 4.3, amb ? 0.06 : 0.04, B); }
-  if (!amb && (k === 6 || k === 8 || (fes && k === 14))) pluck(dm(r - 5), at, k === 8 ? 0.34 : 0.22, B, 0.12, 'bass');
-  // 琴のアルペジオ
-  const arp = ARP[bar & 1];
-  if (amb) { if (k % 4 === 0) pluck(dm(r + arp[k >> 1] + 5), at, 0.2, B, 0.55, 'koto'); }
-  else if (k % 2 === 0) pluck(dm(r + arp[k >> 1] + 5), at, k % 4 === 0 ? 0.24 : 0.16, B, 0.35, 'koto');
-  // メロディ：タイトルは篠笛、連鎖中は三味線、花火大会は両方
-  const m = MELMAP[s];
-  if (m) {
-    const dur = m[1] * 60 / BPM[mode] / 4;
-    if (mode === 'title') flute(dm(m[0]), at, dur * 0.95, 0.2, B, 0.6);
-    if (heat || fes) pluck(dm(m[0] + 5), at, fes ? 0.5 : 0.4, B, 0.3, 'sham');
-    if (fes) flute(dm(m[0] + 5), at, dur * 0.95, 0.12, B, 0.4);
+  const beat = 60 / BPM[mode];
+  // フィナーレ（60秒ちょうど）：主音の和音を全員で鳴らして終わる
+  if (fes && P === FES_STEPS) {
+    [0, 3, 5, 8].forEach((d, i) => pluck(dm(d), at + i * 0.014, 0.5, B, 0.5, 'koto', (i - 1.5) * 0.3));
+    pluck(dm(5), at, 0.4, B, 0.4, 'sham'); pluck(dm(-5), at, 0.6, B, 0.2, 'bass');
+    don(at, 0.7, B, 0.3, 1.6); don(at + 0.02, 0.4, B, 0.3, 1.2);
+    bell(mf(dm(10)), at, 0.12, 2.6, B, 0.7); flute(dm(5), at, 1.8, 0.2, B, 0.7);
+    pad(dm(-5), at, 3, 0.06, B); pad(dm(-2), at, 3, 0.05, B); pad(dm(0), at, 3, 0.05, B);
+    return;
   }
-  // 太鼓
+  // 低音と和音のパッド（根音・5度・オクターブ）
+  if (k === 0) {
+    const bm = dm(r - 5), vp = amb ? 0.05 : 0.032;
+    pluck(bm, at, amb ? 0.28 : 0.5, B, 0.15, 'bass');
+    if (!amb) pluck(dm(r), at, 0.14, B, 0.2, 'koto', -0.25);
+    pad(bm, at, beat * 4.3, vp, B); pad(dm(r - 2), at, beat * 4.3, vp, B); pad(dm(r), at, beat * 4.3, vp * 0.8, B);
+  }
+  if (!amb && (k === 6 || k === 8 || (fes && k === 14))) pluck(dm(r - 5), at, k === 8 ? 0.34 : 0.22, B, 0.12, 'bass');
+  // 琴のアルペジオ（音の高さで左右に振り、強拍には5度下を重ねて和音にする）
+  const arp = ARP[bar & 1], ai = k >> 1, ad = r + arp[ai] + 5, pn = (arp[ai] - 3) / 9;
+  if (amb) { if (k % 4 === 0) { pluck(dm(ad), at, 0.2, B, 0.55, 'koto', pn); if (k === 0) pluck(dm(ad - 3), at, 0.14, B, 0.5, 'koto', -pn); } }
+  else if (k % 2 === 0) {
+    pluck(dm(ad), at, k % 4 === 0 ? 0.24 : 0.16, B, 0.35, 'koto', pn);
+    if (k % 8 === 0) pluck(dm(ad - 3), at, 0.17, B, 0.3, 'koto', -pn);
+    if (k === 4 || k === 12) pluck(dm(ad + 2), at, 0.1, B, 0.3, 'koto', pn * 0.5);
+  } else if (heat || fes) pluck(dm(ad + 5), at, 0.07, B, 0.4, 'koto', -pn); // 16分の裏を細かく
+  // メロディ：タイトルは篠笛、プレイ中は篠笛＋琴、連鎖中は三味線も加わり、花火大会は全員
+  const m = (fes ? MELF : MELMAP)[s];
+  if (m) {
+    const dur = m[1] * beat / 4, d0 = m[0];
+    if (mode === 'title') flute(dm(d0), at, dur * 0.95, 0.2, B, 0.6);
+    else if (!amb) {
+      flute(dm(d0), at, dur * 0.95, fes ? 0.17 : 0.11, B, 0.5);
+      pluck(dm(d0 + 5), at, fes ? 0.3 : 0.22, B, 0.4, 'koto', 0.2);
+      pluck(dm(d0 + 2), at, fes ? 0.16 : 0.1, B, 0.4, 'koto', -0.2); // 下に3度ほど重ねて厚みを出す
+    }
+    if (heat || fes) { pluck(dm(d0 + 5), at, fes ? 0.5 : 0.4, B, 0.3, 'sham', -0.1); pluck(dm(d0), at, 0.16, B, 0.3, 'koto', 0.3); }
+    if (fes) flute(dm(d0 + 5), at, dur * 0.95, 0.1, B, 0.4, 0.25);
+  }
+  // 太鼓と拍子木
   if (mode === 'title') { if (k === 0 && (bar & 1) === 0) don(at, 0.2, B, 0.4, 1.4); }
   else if (mode === 'play') {
-    if (k === 0) don(at, heat ? 0.4 : 0.26, B, 0.15); if (k === 8) don(at, heat ? 0.3 : 0.18, B, 0.15);
-    if (k === 12) mokku(at, 900, 0.06, B);
-    if (heat && (k === 4 || k === 10)) ka(at, 0.07, B);
+    if (k === 0) don(at, heat ? 0.4 : 0.28, B, 0.15); if (k === 8) don(at, heat ? 0.3 : 0.2, B, 0.15);
+    if (k % 4 === 2) mokku(at, k === 10 ? 1100 : 950, 0.05, B, 0.15);
+    if (k === 6 || k === 14) ka(at, heat ? 0.09 : 0.05, B);
   } else if (fes) {
     const fill = (bar === 2 || bar === 5) && k >= 12;
     if (fill) { if (k === 12 || k === 13) ka(at, 0.2, B); else don(at, 0.5, B, 0.2); }
@@ -1324,8 +1353,8 @@ function bgmStep(s, t, mode) {
     }
     if (k % 2 === 1) mokku(at, 1100, 0.04, B);
   }
-  // 鈴：2小節ごとのおはやし
-  if (k === 0 && (bar & 1) === 0 && !amb) bell(mf(dm(10 + (bar >> 1))), at, 0.07, 1.2, B, 0.6);
+  // 鈴：2小節ごとのおはやし（花火大会は毎小節）
+  if (k === 0 && !amb && ((bar & 1) === 0 || fes)) bell(mf(dm(10 + (bar >> 1))), at, 0.07, 1.2, B, 0.6, bar % 2 ? -0.4 : 0.4);
 }
 function bgmTick(until) {
   if (!AC || !BGM.on) return;
@@ -1337,7 +1366,13 @@ function bgmTick(until) {
     if (BGM.nextT < now - 0.05) BGM.nextT = now + 0.05;
   }
   // 場面が変わったら曲を頭から。プレイ中→花火大会は、曲の区切り（24小節め）でそのままつなぐ
-  if (rm === 'title' || rm === 'end') { if (BGM.mode !== rm) { BGM.mode = rm; BGM.pos = 0; BGM.step = 0; } }
+  if (rm === 'title' || rm === 'end') {
+    if (BGM.mode !== rm) {
+      // ゲーム終了直後は、フィナーレの余韻が消えるまで次の曲を始めない
+      if (rm === 'end' && (BGM.mode === 'play' || BGM.mode === 'fes')) BGM.nextT = Math.max(BGM.nextT, now + 3.2);
+      BGM.mode = rm; BGM.pos = 0; BGM.step = 0;
+    }
+  }
   else if (BGM.mode !== 'play' && BGM.mode !== 'fes') { BGM.mode = 'play'; BGM.pos = 0; BGM.step = 0; }
   const lim = until !== undefined ? until : now + 0.3;
   while (BGM.nextT < lim) {
@@ -1377,10 +1412,18 @@ const startSnd = () => { if (!sndOn()) return; don(0, 0.45); bell(mf(dm(10)), 0.
 const levelSnd = () => { if (!sndOn()) return; for (let j = 0; j < 5; j++) pluck(dm(5 + j), j * 0.04, 0.3, null, 0.4, 'koto'); };
 const timeUpSnd = () => {
   if (!sndOn()) return;
-  duck(0.2, 0.9);
-  don(0, 0.6, null, 0.3, 1.5); don(0.2, 0.5, null, 0.3, 1.5);
+  duck(0.3, 1.2);
+  don(0, 0.6, null, 0.3, 1.5);
   bell(mf(50), 0.02, 0.22, 2.8, null, 0.7);
-  pluck(dm(5), 0.45, 0.3, null, 0.5, 'koto'); pluck(dm(0), 0.6, 0.35, null, 0.6, 'koto');
+  // BGMがオフのときは、終わりの和音をこちらで鳴らす
+  if (!cfg.bgm) [0, 3, 5, 8].forEach((d, i) => pluck(dm(d), i * 0.014, 0.45, null, 0.5, 'koto', (i - 1.5) * 0.3));
+};
+// タワーがいっぱいになって終わったとき：下がっていく琴と低い鐘
+const endSnd = () => {
+  if (!sndOn()) return;
+  duck(0.25, 0.9);
+  [5, 3, 2, 0].forEach((d, j) => pluck(dm(d), j * 0.22, 0.4, null, 0.6, 'koto'));
+  bell(mf(50), 0.05, 0.18, 2.5, null, 0.7); don(0.9, 0.4, null, 0.3, 1.5);
 };
 // 花火大会のはじまり：太鼓の連打と琴の駆け上がり
 const fesSnd = () => {
