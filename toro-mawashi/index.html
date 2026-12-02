@@ -1269,8 +1269,21 @@ const MEL = [
   [112, 2, 4], [116, 1, 2], [118, 0, 2], [120, 0, 8]
 ];
 const MELMAP = {}; MEL.forEach(([s, d, l]) => { MELMAP[s] = [d, l]; });
-const BPM = {title: 72, end: 68, play: 104, fes: 138};
-const BGM = {on: false, step: 0, nextT: 0, timer: 0, heat: 0, mode: ''};
+// 制限時間60秒にぴったり合わせる：プレイ中の50秒＝24小節（8小節ループ×3）、花火大会の10秒＝6小節
+const BPM = {title: 72, end: 68, play: 115.2, fes: 144};
+const PLAY_STEPS = 24 * 16, FES_STEPS = 6 * 16, PLAY_END = 50, FES_END = 60;
+const BGM = {on: false, step: 0, pos: 0, nextT: 0, timer: 0, heat: 0, mode: ''};
+// 1ステップ（16分音符）の長さ。連鎖の一瞬の停止や設定画面でゲーム内の時間が止まった分は、
+// 曲のテンポをほんの少し伸び縮みさせて、区切り（50秒・60秒）にぴったり着くよう合わせ込む
+function stepLen(mode, now) {
+  const nom = 60 / BPM[mode] / 4;
+  if (mode !== 'play' && mode !== 'fes') return nom;
+  const total = mode === 'play' ? PLAY_STEPS : FES_STEPS, endT = mode === 'play' ? PLAY_END : FES_END;
+  const S = total - BGM.pos;
+  if (S <= 0) return nom * 1.2;
+  const R = endT - (playSec + (BGM.nextT - now));
+  return nom * Math.min(1.2, Math.max(0.85, R / (S * nom)));
+}
 function bgmStart() {
   if (!AC || BGM.on) return;
   BGM.on = true; BGM.nextT = AC.currentTime + 0.1;
@@ -1278,6 +1291,7 @@ function bgmStart() {
 }
 function bgmStep(s, t, mode) {
   const bar = (s >> 4) & 7, k = s & 15, r = ROOTS[bar], B = BGMBUS;
+  if (mode === 'fes' && BGM.pos > FES_STEPS) return; // 60秒を過ぎた分は鳴らさない（最後の小節の頭だけがフィナーレ）
   const amb = mode === 'title' || mode === 'end', fes = mode === 'fes', heat = BGM.heat > 0 && mode === 'play';
   const at = t - AT0 - AC.currentTime; // AT() が足す分を引いて、絶対時刻 t に揃える
   // 低音：足元をそろえる
@@ -1302,7 +1316,7 @@ function bgmStep(s, t, mode) {
     if (k === 12) mokku(at, 900, 0.06, B);
     if (heat && (k === 4 || k === 10)) ka(at, 0.07, B);
   } else if (fes) {
-    const fill = (bar === 3 || bar === 7) && k >= 12;
+    const fill = (bar === 2 || bar === 5) && k >= 12;
     if (fill) { if (k === 12 || k === 13) ka(at, 0.2, B); else don(at, 0.5, B, 0.2); }
     else {
       if (k === 0 || k === 4 || k === 8 || k === 10) don(at, k === 0 ? 0.55 : 0.4, B, 0.2);
@@ -1316,22 +1330,24 @@ function bgmStep(s, t, mode) {
 function bgmTick(until) {
   if (!AC || !BGM.on) return;
   const now = AC.currentTime + AT0;
-  const mode = bgmMode();
+  const rm = bgmMode();
   if (!cfg.bgm) { BGM.nextT = now + 0.1; return; }
   if (AC.state === 'running' && until === undefined) {
     // 画面切り替えなどで止まっていた分は取り戻さず、今から再開する
     if (BGM.nextT < now - 0.05) BGM.nextT = now + 0.05;
   }
-  if (mode !== BGM.mode) {
-    if (mode === 'play' && BGM.mode !== 'fes') BGM.step = 0; // 新しいゲームは1小節目から
-    if (mode === 'title' || mode === 'end') BGM.step = 0;
-    BGM.mode = mode;
-  }
+  // 場面が変わったら曲を頭から。プレイ中→花火大会は、曲の区切り（24小節め）でそのままつなぐ
+  if (rm === 'title' || rm === 'end') { if (BGM.mode !== rm) { BGM.mode = rm; BGM.pos = 0; BGM.step = 0; } }
+  else if (BGM.mode !== 'play' && BGM.mode !== 'fes') { BGM.mode = 'play'; BGM.pos = 0; BGM.step = 0; }
   const lim = until !== undefined ? until : now + 0.3;
   while (BGM.nextT < lim) {
+    if (BGM.mode === 'play' && (rm === 'fes' || (rm === 'play' && BGM.pos >= PLAY_STEPS && playSec + BGM.nextT - now >= PLAY_END - 0.1))) {
+      BGM.mode = 'fes'; BGM.pos = 0; BGM.step = 0;
+    }
+    const mode = BGM.mode, len = stepLen(mode, now);
     bgmStep(BGM.step, BGM.nextT, mode);
-    if (BGM.heat > 0) BGM.heat = Math.max(0, BGM.heat - 60 / BPM[mode] / 4);
-    BGM.nextT += 60 / BPM[mode] / 4; BGM.step = (BGM.step + 1) & 127;
+    if (BGM.heat > 0) BGM.heat = Math.max(0, BGM.heat - len);
+    BGM.nextT += len; BGM.step = (BGM.step + 1) & 127; BGM.pos++;
   }
   // あかりが減るほど、こもった暗い音になる
   const fr = over ? 1 : Math.min(1, fuel / FUEL_LOW);
