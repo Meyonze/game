@@ -232,7 +232,7 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
     <ul>
       <li>光った所で<b>ゆっくり止める</b>と消える</li>
       <li>消えている間に<wbr>別の場所がそろうと<b>連鎖</b></li>
-      <li>消えかけに足すと<b>追い消し</b></li>
+      <li>消えかけに足すと<b>追い消し</b>（つながった同じ色は何枚でも）</li>
       <li>回すと<b>あかり</b>が減り、<wbr>消すと戻る</li>
       <li>あかりが減ると<wbr>段が重くなる</li>
       <li>てっぺんが埋まったまま<wbr>3秒でおしまい</li>
@@ -278,7 +278,7 @@ const $ = id => document.getElementById(id);
 const C = $('c');
 const N = 18, ROWS = 16, RAD = 2.3, RH = 0.74, STEP = Math.PI * 2 / N, FILL = 10;
 const HEX = [0xff4d5e, 0xffc23d, 0x2fd47a, 0x3a8bff, 0xb35cff, 0xe6ebf2];
-const SPIN = 0.012, DWELL = 0.06, HIT = 0.14, JOIN = 0.34, JMAX = 3;
+const SPIN = 0.012, DWELL = 0.06, HIT = 0.14, JOIN = 0.34, JMAX = Infinity;
 let hitUntil = 0;
 const rnd = () => Math.floor(Math.random() * HEX.length);
 
@@ -612,6 +612,25 @@ function rotate(grid, r, k) {
   for (let c = 0; c < N; c++) grid[r][((c + k) % N + N) % N] = row[c];
 }
 // 横はぐるっと一周つながっている。縦は普通
+// 追い消し：回した段のパネルが、消えかけの同じ色パネルにつながっていれば、いくつでもまとめて消える
+// （消えかけに隣り合う → さらにその段で隣り合う同じ色、と芋づる式に広がる）
+function joinCells(grid, jr, okN) {
+  const row = grid[jr], out = new Set();
+  const clrNear = (r, c) => { const q = r >= 0 && r < ROWS ? grid[r][c] : null; return q && q.st === 'clr' && q.t < JOIN && (q.jn || 0) < JMAX ? q : null; };
+  const cand = c => { const t = row[c]; return t && okN(t, jr) ? t : null; };
+  const stack = [];
+  for (let c = 0; c < N; c++) {
+    const t = cand(c);
+    if (!t) continue;
+    const near = [clrNear(jr - 1, c), clrNear(jr + 1, c), clrNear(jr, (c + 1) % N), clrNear(jr, (c + N - 1) % N)].some(q => q && q.col === t.col);
+    if (near) { out.add(t); stack.push(c); }
+  }
+  while (stack.length) {
+    const c = stack.pop();
+    [(c + 1) % N, (c + N - 1) % N].forEach(d => { const t = cand(d); if (t && !out.has(t) && t.col === row[c].col) { out.add(t); stack.push(d); } });
+  }
+  return out;
+}
 function lines(grid, ok) {
   const out = new Set();
   const get = (r, c) => { const t = grid[r][c]; return t && ok(t, r) ? t : null; };
@@ -658,6 +677,7 @@ function simMatchesVis(r, k) {
   g = g.map(row => row.slice());
   rotate(g, r, k); gravity(-1);
   const res = new Set([...lines(g, t => t.st === 'n' || (t.st === 'clr' && t.t < JOIN && (t.jn || 0) < JMAX))].filter(t => t.st === 'n'));
+  joinCells(g, r, t => t.st === 'n').forEach(t => res.add(t));
   let vis = false;
   if (res.size) for (let rr = 0; rr < ROWS && !vis; rr++) for (let c = 0; c < N; c++) if (res.has(g[rr][c]) && Math.cos(c * STEP - camA) > 0.35) { vis = true; break; }
   g = save;
@@ -811,9 +831,7 @@ function step(dt) {
   const ms = lines(g, okN);
   // 追い消し：消えている最中のパネルに同じ色を足して並べると、それも一緒に消える
   const jr = rowDrag && rowDrag.mode === 'row' ? rowDrag.row : performance.now() < joinUntil ? joinRow : -1;
-  // 1つの塊に追い消しできるのは JMAX 回まで（振り続けて塊を育て続けるのを防ぐ）
-  const joinOK = (r, c) => [[r - 1, c], [r + 1, c], [r, (c + 1) % N], [r, (c + N - 1) % N]].some(([rr, cc]) => { const q = rr >= 0 && rr < ROWS ? g[rr][cc] : null; return q && q.st === 'clr' && q.col === g[r][c].col && (q.jn || 0) < JMAX; });
-  const extra = jr < 0 ? [] : [...lines(g, (t, r) => okN(t, r) || (!leveling && t.st === 'clr' && t.t < JOIN && (t.jn || 0) < JMAX && r !== f))].filter(t => t.st === 'n' && !ms.has(t) && g[jr].includes(t) && joinOK(jr, g[jr].indexOf(t)));
+  const extra = jr < 0 ? [] : [...joinCells(g, jr, okN)].filter(t => !ms.has(t));
   if (ms.size || extra.length) {
     const arr = [...ms, ...extra];
     // 見えている側で消えたパネルだけが得点・連鎖・レベルになる。裏側で消えたものは灯りが見えないので無得点
