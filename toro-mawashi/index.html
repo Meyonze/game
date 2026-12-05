@@ -147,6 +147,7 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
 .rank li.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rank li.detail{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:2px 4px 6px;padding:10px 12px;min-height:0;border:1px solid rgba(246,194,91,.25);border-radius:10px;background:rgba(255,200,110,.08);font-size:12px;color:var(--mute)}
 .rank li.detail span{display:flex;flex-direction:column;gap:2px}.rank li.detail b{font:700 15px "Kaisei Decol",serif;color:#fff1d6}.rank li.detail .wide{grid-column:1/-1}
+.res .row{transition:opacity .3s}.ov.lock .res .row{opacity:.35;pointer-events:none}
 .rank .empty{display:block;text-align:center;color:var(--mute);padding:18px 0;border:0}
 .badge{display:inline-block;margin:6px 0 2px;padding:3px 12px;border-radius:999px;background:rgba(255,170,80,.2);color:#ffd89a;font-size:13px;font-weight:700}
 .meta{display:flex;justify-content:center;gap:16px;margin:8px 0 4px;font-size:13px;color:var(--mute)}
@@ -715,6 +716,7 @@ function shift() {
 }
 // いまの場面に合わせたBGMの種類
 function bgmMode() { if (!$('title').hidden) return 'title'; if (over) return 'end'; return fesOn() ? 'fes' : 'play'; }
+let endLock = false;
 function gameOver() {
   over = true; raising = false; $('raise').classList.remove('on'); document.body.classList.remove('fes');
   const place = recordRun();
@@ -733,7 +735,11 @@ function gameOver() {
     ['ならす／せり上げ', pst.lv + '回（' + pst.lvCols + '列）／' + pst.rs + '回']
   ].map(([a, b]) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>').join('');
   ui();
-  setTimeout(() => { $('end').hidden = false; }, 500);
+  // 終了直後は、プレイ中の指の動きが続いて下のボタンを誤タップしやすい。表示から1.2秒はボタンを無効にしてランキングを見せる
+  setTimeout(() => {
+    $('end').hidden = false; endLock = true; $('end').classList.add('lock');
+    setTimeout(() => { endLock = false; $('end').classList.remove('lock'); }, 1200);
+  }, 500);
 }
 
 // ---- 1フレームの更新 ----
@@ -1655,8 +1661,8 @@ function goTitle() {
   document.body.classList.add('titling');
 }
 $('go').onclick = () => { audio(); newGame(); startSnd(); };
-$('again').onclick = () => { audio(); newGame(); startSnd(); };
-$('toTitle').onclick = goTitle;
+$('again').onclick = () => { if (endLock) return; audio(); newGame(); startSnd(); };
+$('toTitle').onclick = () => { if (!endLock) goTitle(); };
 $('sTitle').onclick = goTitle;
 $('howb').onclick = () => { $('howMore').hidden = true; $('help').hidden = false; };
 $('howOk').onclick = () => { $('help').hidden = true; };
