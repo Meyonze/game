@@ -144,6 +144,9 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
 .rank b{font:700 20px "Kaisei Decol",serif;font-variant-numeric:tabular-nums;color:#fff1d6}
 .rank small{font-size:12px;color:var(--mute);text-align:right;line-height:1.3;white-space:nowrap}
 .rank li.me{background:rgba(255,170,80,.18);outline:1px solid rgba(255,190,110,.5)}
+.rank li.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rank li.detail{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:2px 4px 6px;padding:10px 12px;min-height:0;border:1px solid rgba(246,194,91,.25);border-radius:10px;background:rgba(255,200,110,.08);font-size:12px;color:var(--mute)}
+.rank li.detail span{display:flex;flex-direction:column;gap:2px}.rank li.detail b{font:700 15px "Kaisei Decol",serif;color:#fff1d6}.rank li.detail .wide{grid-column:1/-1}
 .rank .empty{display:block;text-align:center;color:var(--mute);padding:18px 0;border:0}
 .badge{display:inline-block;margin:6px 0 2px;padding:3px 12px;border-radius:999px;background:rgba(255,170,80,.2);color:#ffd89a;font-size:13px;font-weight:700}
 .meta{display:flex;justify-content:center;gap:16px;margin:8px 0 4px;font-size:13px;color:var(--mute)}
@@ -257,7 +260,7 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
   <div class="row"><button id="howOk" class="pri">閉じる</button></div>
 </div></div>
 <div id="rankv" class="ov" hidden><div class="card sheet">
-  <h3>ランキング<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">このブラウザのTOP 10</small></h3>
+  <h3>ランキング<small style="font-weight:500;color:var(--mute);font-size:13px;margin-left:8px">TOP 10・タップで詳細</small></h3>
   <ol class="rank" id="rankList"></ol>
   <div class="row" style="margin-top:18px"><button id="rankOk" class="pri">閉じる</button></div>
 </div></div>
@@ -474,8 +477,23 @@ const fmtSec = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padSta
 const fmtDate = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
 function rankHTML(list, meId) {
   if (!list.length) return '<li class="empty">まだ記録がありません</li>';
-  return list.map((x, i) => '<li class="' + (x.id === meId ? 'me' : '') + '"><span class="pl">' + (i + 1) + '</span><b>' + x.score.toLocaleString() + '</b><small>' + x.chain + '連鎖・Lv' + x.level + '<br>' + fmtSec(x.sec) + '・' + fmtDate(x.at) + '</small></li>').join('');
+  return list.map((x, i) => '<li class="tap ' + (x.id === meId ? 'me' : '') + '" data-id="' + x.id + '" role="button" tabindex="0" aria-expanded="false"><span class="pl">' + (i + 1) + '</span><b>' + x.score.toLocaleString() + '</b><small>' + x.chain + '連鎖・Lv' + x.level + '<br>' + fmtSec(x.sec) + '・' + fmtDate(x.at) + '</small></li>').join('');
 }
+const fmtFull = t => { const d = new Date(t); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function toggleRank(li) {
+  if (!li || !li.classList.contains('tap')) return;
+  const open = li.classList.toggle('open'); li.setAttribute('aria-expanded', open);
+  const nx = li.nextElementSibling; if (nx && nx.classList.contains('detail')) nx.remove();
+  if (!open) return;
+  const x = ranking.find(r => r.id === li.dataset.id); if (!x) return;
+  const d = document.createElement('li'); d.className = 'detail';
+  d.innerHTML = '<span>スコア<b>' + x.score.toLocaleString() + '</b></span><span>最大連鎖<b>' + x.chain + '連鎖</b></span><span>レベル<b>Lv' + x.level + '</b></span><span>プレイ時間<b>' + fmtSec(x.sec) + '</b></span><span class="wide">あそんだ日時<b>' + fmtFull(x.at) + '</b></span>';
+  li.after(d);
+}
+['rankList', 'endRank'].forEach(id => {
+  $(id).addEventListener('click', e => toggleRank(e.target.closest('li.tap')));
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { const li = e.target.closest('li.tap'); if (li) { e.preventDefault(); toggleRank(li); } } });
+});
 function recordRun() {
   const rec = {id: runId, score, chain: maxChain, level, sec: Math.floor(playSec), at: Date.now()};
   if (score > 0 && !ranking.some(x => x.id === runId)) {
