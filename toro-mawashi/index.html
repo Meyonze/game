@@ -1191,6 +1191,7 @@ function audio() {
   // モバイルは最初のタップまで音が出せない／アプリ切り替えで止まるので、触るたびに再開を試す
   // 画面が見えていない間は再開しない（別アプリの操作などで勝手に鳴り出すのを防ぐ）
   if (document.visibilityState === 'hidden') return;
+  if (held) { if (!document.hasFocus()) return; audioUnhold(); }
   if (AC && AC.state !== 'running') AC.resume().catch(() => {});
   bgmStart();
 }
@@ -1447,15 +1448,21 @@ function bgmTick(until) {
 }
 // 最小化・アプリ切り替え・ホーム画面アプリの退避で確実に無音にする。
 // suspend() だけだと端末によって遅れるので、音量バス自体も先に0にする。
+let held = false; // 画面が見えていない／他のアプリに移っている間は true（音を一切出さない）
 function audioHold() {
+  held = true;
   if (!AC) return;
   try { MASTER.gain.cancelScheduledValues(0); MASTER.gain.value = 0; } catch (e) {}
+  if (BGM.timer) { clearInterval(BGM.timer); BGM.timer = 0; BGM.on = false; }
   AC.suspend().catch(() => {});
 }
 function audioUnhold() {
-  if (!AC || document.visibilityState === 'hidden') return;
+  if (document.visibilityState === 'hidden' || !document.hasFocus()) return;
+  held = false;
+  if (!AC) return;
   try { MASTER.gain.value = 0.9; } catch (e) {}
   AC.resume().catch(() => {});
+  bgmStart();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') audioHold(); else audioUnhold();
@@ -1463,7 +1470,18 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', audioHold);
 window.addEventListener('pageshow', audioUnhold);
 document.addEventListener('freeze', audioHold);
-window.addEventListener('blur', () => { if (document.visibilityState === 'hidden') audioHold(); });
+// Samsungブラウザ等は他のアプリを開いても visibilitychange が来ないことがあるので、フォーカスでも判定する
+window.addEventListener('blur', audioHold);
+window.addEventListener('focus', audioUnhold);
+// OSが勝手に再生を再開した場合（音声フォーカスの復帰など）も、保留中なら止め直す
+function watchState() {
+  if (!AC || AC.__watched) return;
+  AC.__watched = true;
+  AC.addEventListener('statechange', () => {
+    if (AC.state === 'running' && (held || document.visibilityState === 'hidden')) AC.suspend().catch(() => {});
+  });
+}
+setInterval(() => { watchState(); if (AC && AC.state === 'running' && (held || document.visibilityState === 'hidden')) audioHold(); }, 1000);
 // 最初のタップで音を使えるようにする（モバイルの自動再生制限対策）
 ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => audio(), {passive: true, capture: true}));
 
