@@ -1165,6 +1165,8 @@ function audio() {
     if (AC) try { buildGraph(); } catch (e) { AC = null; }
   }
   // モバイルは最初のタップまで音が出せない／アプリ切り替えで止まるので、触るたびに再開を試す
+  // 画面が見えていない間は再開しない（別アプリの操作などで勝手に鳴り出すのを防ぐ）
+  if (document.visibilityState === 'hidden') return;
   if (AC && AC.state !== 'running') AC.resume().catch(() => {});
   bgmStart();
 }
@@ -1419,11 +1421,25 @@ function bgmTick(until) {
   const fr = over ? 1 : Math.min(1, fuel / FUEL_LOW);
   BGMLP.frequency.setTargetAtTime(700 * Math.pow(22, fr), AC.currentTime + AT0, 0.2);
 }
-document.addEventListener('visibilitychange', () => {
+// 最小化・アプリ切り替え・ホーム画面アプリの退避で確実に無音にする。
+// suspend() だけだと端末によって遅れるので、音量バス自体も先に0にする。
+function audioHold() {
   if (!AC) return;
-  if (document.visibilityState === 'hidden') AC.suspend().catch(() => {});
-  else AC.resume().catch(() => {});
+  try { MASTER.gain.cancelScheduledValues(0); MASTER.gain.value = 0; } catch (e) {}
+  AC.suspend().catch(() => {});
+}
+function audioUnhold() {
+  if (!AC || document.visibilityState === 'hidden') return;
+  try { MASTER.gain.value = 0.9; } catch (e) {}
+  AC.resume().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') audioHold(); else audioUnhold();
 });
+window.addEventListener('pagehide', audioHold);
+window.addEventListener('pageshow', audioUnhold);
+document.addEventListener('freeze', audioHold);
+window.addEventListener('blur', () => { if (document.visibilityState === 'hidden') audioHold(); });
 // 最初のタップで音を使えるようにする（モバイルの自動再生制限対策）
 ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => audio(), {passive: true, capture: true}));
 
