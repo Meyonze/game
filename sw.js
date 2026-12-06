@@ -1,6 +1,6 @@
 // SQUIRIUM BUSTER — Service Worker
 // 更新時はCACHE_NAMEのバージョンを上げること（古いキャッシュは自動削除される）
-const CACHE_NAME = 'squirium-buster-v7';
+const CACHE_NAME = 'squirium-buster-v8';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
