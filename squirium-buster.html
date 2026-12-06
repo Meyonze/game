@@ -2738,24 +2738,35 @@ function drawPauseIcon(paused){
 function togglePause(){
   if(G.over)return;
   if(G._curChoices)return; // 武器選択画面表示中はポーズ操作を無効化
-  G.paused=!G.paused;
-  drawPauseIcon(G.paused);
+  G.paused=!G.paused;G._autoPaused=false;
+  drawPauseIcon(G.paused);hideAwayOverlay();
   if(!G.paused){G.lastTime=performance.now();Audio2.resume();Audio2.startBGM();}
 }
 // PWA/バックグラウンド対策: 最小化・タブ切替でBGMが鳴り続けるのを防ぐ
 // Web AudioはvisibilitychangeでAudioContextが自動停止しないため明示的に止める。
 // ゲイン0だけでなくAudioContext自体もsuspendして二重に確実化。
 // visibilitychangeに加えてblur/focusも監視（端末差でどちらかしか発火しないケースの保険）
+// 離脱(画面端スワイプ・アプリ切替など)で自動一時停止した時の「再開」表示
+function showAwayOverlay(){
+  let o=document.getElementById('awayPause');
+  if(!o){o=document.createElement('div');o.id='awayPause';
+    o.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.6);color:#fff;font:700 22px sans-serif;letter-spacing:3px';
+    o.innerHTML='PAUSE<button style="font:inherit;font-size:18px;padding:14px 34px;border-radius:12px;border:2px solid #fff;background:#000a;color:#fff">再開</button>';
+    o.querySelector('button').onclick=()=>{if(G&&G.paused&&G._autoPaused)togglePause();hideAwayOverlay();};
+    document.body.appendChild(o);}
+  o.style.display='flex';
+}
+function hideAwayOverlay(){const o=document.getElementById('awayPause');if(o)o.style.display='none';}
 function onBackground(){
   keys={};  // 押したまま離脱するとkeyupが届かず押しっぱなし扱いになるのを防ぐ
   Audio2.stopBGM();
   if(Audio2.ctx&&Audio2.ctx.state==='running')Audio2.ctx.suspend();
-  if(G&&!G.over&&!G.paused){G._autoPaused=true;G.paused=true;drawPauseIcon(true);}
+  if(G&&!G.over&&!G.paused){G._autoPaused=true;G.paused=true;drawPauseIcon(true);showAwayOverlay();}
 }
 function onForeground(){
   if(!G||G.over)return;
   if(Audio2.ctx&&Audio2.ctx.state==='suspended')Audio2.ctx.resume();
-  if(G._autoPaused){G._autoPaused=false;G.paused=false;G.lastTime=performance.now();drawPauseIcon(false);}
+  // 離脱後は一時停止のまま。「再開」を押すまで進まない
   if(!G.paused)Audio2.startBGM();
 }
 document.addEventListener('visibilitychange',()=>{document.hidden?onBackground():onForeground();});
