@@ -1503,6 +1503,12 @@ document.addEventListener('keydown', e=>{
   }
 });
 
+// 離脱（画面端スワイプ・アプリ切替など）で自動的に一時停止。RESUMEで再開
+function autoPauseOnLeave(){ if(state==='play') document.getElementById('btnPause').click(); }
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) autoPauseOnLeave(); });
+window.addEventListener('blur', autoPauseOnLeave);
+window.addEventListener('pagehide', autoPauseOnLeave);
+
 // ── Stage select ──
 let selectedStage = 1;
 (function buildStageGrid(){

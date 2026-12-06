@@ -353,6 +353,7 @@ function reset() {
 const tz = document.getElementById('touchZone');
 
 function onDown(e) {
+  if(paused) return;
   if(state==='title') return;
   if(state==='gameover') return;
   if(state==='countdown') return;
@@ -795,8 +796,32 @@ function showGameOverScreen() {
 // 画面のリフレッシュレート(60/120Hz等)に関わらず、1秒あたり60回だけ更新する
 let lastT = 0, acc = 0;
 const STEP = 1000 / 60;
+// 離脱（画面端スワイプ・アプリ切替など）で自動一時停止。タップ/ボタンで再開
+let paused = false;
+function pauseGame() {
+  if(paused || (state!=='play' && state!=='countdown')) return;
+  paused = true; pressing = false;
+  let o = document.getElementById('pauseOv');
+  if(!o) {
+    o = document.createElement('div'); o.id = 'pauseOv';
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(0,0,0,.65);color:#fff;font:16px "Press Start 2P",monospace;text-align:center';
+    o.innerHTML = 'PAUSE<button style="font:inherit;font-size:14px;padding:16px 28px;border:3px solid #00ff88;background:#000;color:#00ff88">RESUME</button>';
+    o.querySelector('button').addEventListener('click', e => { e.stopPropagation(); resumeGame(); });
+    o.addEventListener('pointerdown', e => e.stopPropagation());
+    document.body.appendChild(o);
+  }
+  o.style.display = 'flex';
+}
+function resumeGame() {
+  paused = false; lastT = 0; acc = 0;
+  const o = document.getElementById('pauseOv'); if(o) o.style.display = 'none';
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) pauseGame(); });
+window.addEventListener('blur', pauseGame);
+window.addEventListener('pagehide', pauseGame);
 function loop() {
   raf = requestAnimationFrame(loop);
+  if(paused) return;
   const t = performance.now();
   if(!lastT) lastT = t;
   acc += Math.min(100, t - lastT);
