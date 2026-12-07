@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no,viewport-fit=cover"><style>html,body{overscroll-behavior:none;overscroll-behavior-x:none}</style><script>/* edge-swipe guard: 画面端スワイプ(戻る)でゲームが離脱・リセットされるのを防ぐ */(function(){/* Chrome系は「ユーザー操作なしで積んだ履歴」を戻る時に飛ばす(PWAでスワイプ戻る=アプリ終了になる)ため、画面に触れた時にも履歴を積み直す */var armed=false;function push(){try{history.pushState({g:1},'',location.href)}catch(e){}}/* 読み込み時の履歴はユーザー操作なし扱いで飛ばされる→armedにはせず、最初の操作で必ず積む */function arm(){if(!armed){armed=true;push()}}push();addEventListener('popstate',function(){armed=false;push()});addEventListener('pageshow',function(e){if(e.persisted){armed=false;push()}});['pointerdown','touchstart','pointerup','touchend','click','keydown'].forEach(function(t){addEventListener(t,arm,{capture:true,passive:true})});})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no,viewport-fit=cover"><style>html,body{overscroll-behavior:none;overscroll-behavior-x:none}</style><script>/* edge-swipe guard: 画面端スワイプ(戻る)でゲームが離脱・リセットされるのを防ぐ */(function(){/* Chrome系は「ユーザー操作なしで積んだ履歴」を戻る時に飛ばす(PWAでスワイプ戻る=アプリ終了になる)ため、画面に触れた時にも履歴を積み直す */var armed=false;function push(){try{history.pushState({g:1},'',location.href)}catch(e){}}/* 読み込み時の履歴はユーザー操作なし扱いで飛ばされる→armedにはせず、最初の操作で必ず積む */function arm(){/* touchstart/タッチのpointerdownはユーザー操作として数えられないので、一度でも操作(sticky activation)があってから積む */if(armed)return;var ua=navigator.userActivation;if(ua&&!ua.hasBeenActive)return;armed=true;push()}push();addEventListener('popstate',function(){armed=false;push()});addEventListener('pageshow',function(e){if(e.persisted){armed=false;push()}});['pointerdown','touchstart','pointerup','touchend','click','keydown'].forEach(function(t){addEventListener(t,arm,{capture:true,passive:true})});})();</script>
 <title>SQUIRIUM BUSTER</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#4a3f35">
@@ -880,6 +880,7 @@ function rr(c2,x,y,w,h,r){
 let G={},raf=null,keys={};
 
 function startGame(){
+  clearRun();
   hide('title-screen');hide('upg-screen');hide('gameover-screen');
   Audio2.init();Audio2.resume();Audio2.stopBGM();
   G={
@@ -2746,6 +2747,46 @@ function togglePause(){
 // Web AudioはvisibilitychangeでAudioContextが自動停止しないため明示的に止める。
 // ゲイン0だけでなくAudioContext自体もsuspendして二重に確実化。
 // visibilitychangeに加えてblur/focusも監視（端末差でどちらかしか発火しないケースの保険）
+// ══ 続きから再開（ラン途中のスナップショット保存） ══
+// 離脱・アプリ終了・再読み込みに備えて、プレイ中の状態をlocalStorageへ保存する。
+// 武器選択画面の最中は保存しない（直前の保存から再開 → レベルアップ選択は再発生する）。
+const RUN_KEY='squirium-run-v1';
+function clearRun(){try{localStorage.removeItem(RUN_KEY)}catch(e){}}
+function saveRun(){
+  try{
+    if(!G||G.over||!G.worms||G._curChoices||(G.chestQueue&&G.chestQueue.length))return;
+    const s=Object.assign({},G);delete s._curChoices;delete s._autoPaused;
+    localStorage.setItem(RUN_KEY,JSON.stringify({v:1,at:Date.now(),G:s},(k,v)=>v instanceof Set?{__set:[...v]}:v));
+  }catch(e){}
+}
+function resumeRun(){
+  try{
+    const o=JSON.parse(localStorage.getItem(RUN_KEY)||'null',(k,v)=>v&&typeof v==='object'&&Array.isArray(v.__set)?new Set(v.__set):v);
+    if(!o||o.v!==1||!o.G||!o.G.worms)return false;
+    hide('title-screen');hide('upg-screen');hide('gameover-screen');
+    Audio2.init();Audio2.stopBGM();
+    G=Object.assign({},o.G);
+    G.paused=true;G._autoPaused=true;G.over=false;G.lastTime=performance.now();G.shake=0;
+    document.getElementById('stage-name').textContent=((G.wave%5===0)?'⚠ BOSS WAVE ':'WAVE ')+G.wave;
+    refreshTop();renderWbar();
+    if(raf)cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(loop);
+    drawPauseIcon(true);showAwayOverlay();
+    return true;
+  }catch(e){clearRun();return false}
+}
+setInterval(()=>{if(G&&!G.paused&&!G.over)saveRun();},2000);
+window.addEventListener('pagehide',saveRun);
+// 起動時: 保存があればタイトル画面に「続きから」を出す
+(function(){
+  let o=null;try{o=JSON.parse(localStorage.getItem(RUN_KEY)||'null');}catch(e){}
+  if(!o||o.v!==1||!o.G)return;
+  const ts=document.getElementById('title-screen');
+  const b=document.createElement('button');b.className='btn';b.style.marginTop='10px';
+  b.textContent='続きから（WAVE '+o.G.wave+' / SCORE '+o.G.score+'）';
+  b.onclick=()=>{if(!resumeRun())alert('保存データを読み込めませんでした');};
+  const start=ts.querySelector('button.btn');start.parentNode.insertBefore(b,start);
+})();
 // 離脱(画面端スワイプ・アプリ切替など)で自動一時停止した時の「再開」表示
 function showAwayOverlay(){
   let o=document.getElementById('awayPause');
@@ -2758,7 +2799,7 @@ function showAwayOverlay(){
 }
 function hideAwayOverlay(){const o=document.getElementById('awayPause');if(o)o.style.display='none';}
 function onBackground(){
-  keys={};  // 押したまま離脱するとkeyupが届かず押しっぱなし扱いになるのを防ぐ
+  saveRun();keys={};  // 押したまま離脱するとkeyupが届かず押しっぱなし扱いになるのを防ぐ
   Audio2.stopBGM();
   if(Audio2.ctx&&Audio2.ctx.state==='running')Audio2.ctx.suspend();
   if(G&&!G.over&&!G.paused){G._autoPaused=true;G.paused=true;drawPauseIcon(true);showAwayOverlay();}
@@ -2816,7 +2857,7 @@ function updateRerollUI(){
   drawRerollIcon();
 }
 function gameOver(reason){
-  G.over=true;
+  G.over=true;clearRun();
   Audio2.stopBGM();
   Audio2.play('gameover');
   document.getElementById('go-reason').textContent=reason||'';
