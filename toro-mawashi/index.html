@@ -105,6 +105,7 @@ body.titling .bar,body.titling .raise{display:none}
 body.titling #sTitle,body.titling #set h3 small{display:none}
 #title{background:linear-gradient(180deg,rgba(6,6,24,.78) 0%,rgba(6,6,24,.15) 34%,rgba(6,6,24,0) 52%,rgba(6,6,24,.55) 74%,rgba(6,6,24,.9) 100%);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(28px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom))}
 #title[hidden]{display:none}
+#menuBack{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));font-size:11px;color:rgba(255,255,255,.6);text-decoration:none;padding:6px 10px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(6,6,24,.35)}
 .tbox{text-align:center;animation:fade 1.2s ease-out}
 .kicker{margin:0;font-size:13px;letter-spacing:.4em;color:var(--acc);padding-left:.4em}
 .logo{margin:6px 0 0;font:400 clamp(56px,17vw,92px)/1 "Yuji Syuku","Kaisei Decol",serif;color:#fff4dc;letter-spacing:.04em;text-shadow:0 0 18px rgba(255,170,80,.7),0 0 50px rgba(255,120,40,.45),0 3px 0 #6a2a0c}
@@ -113,6 +114,7 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
 .tag{margin:14px 0 0;font-size:15px;color:#f1e2cc;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .tbtns{width:min(320px,100%);display:flex;flex-direction:column;align-items:center;gap:18px;animation:fade 1.6s ease-out}
 .tbtns .big{flex:none;width:200px;max-width:none;min-height:48px;font-size:17px;letter-spacing:.32em;padding-left:calc(16px + .32em);border-radius:999px}
+.tbtns #cont{width:240px;min-height:56px;padding:6px 12px;line-height:1.25;font-size:16px;letter-spacing:.2em;text-indent:.2em}
 .tbtns .sub{display:flex;align-items:center;justify-content:center;width:100%}
 .tbtns .sub button{flex:none;min-height:40px;padding:0 14px;font-size:13px;font-weight:500;letter-spacing:.14em;color:#f1e2cc;text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);background:transparent;border:0;border-radius:0;box-shadow:none}
 .tbtns .sub button+button{border-left:1px solid rgba(255,214,160,.35)}
@@ -215,6 +217,7 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
   <div class="row"><button id="sDef">初期値</button><button id="sTitle">タイトルへ</button><button id="sOk" class="pri">閉じる</button></div>
 </div></div>
 <div id="title" class="ov">
+  <a id="menuBack" href="../">‹ メニュー</a>
   <div class="tbox">
     <h1 class="logo">灯籠<span>まわし</span></h1>
     <p class="romaji">TŌRŌ MAWASHI</p>
@@ -1720,7 +1723,7 @@ function resumeRun() {
   $('rsmGo').onclick = () => { $('rsm').hidden = true; audio(); startSnd(); };
   const s = loadSnap(); if (!s) return;
   const b = document.createElement('button'); b.className = 'big'; b.id = 'cont';
-  b.textContent = '続きから（' + s.score.toLocaleString() + '点・残り' + Math.max(0, Math.ceil(TIME - s.playSec)) + '秒）';
+  b.innerHTML = '続きから<small style="display:block;margin-top:2px;font-size:11px;letter-spacing:.06em;font-weight:400;opacity:.85">' + s.score.toLocaleString() + '点・残り' + Math.max(0, Math.ceil(TIME - s.playSec)) + '秒</small>';
   b.onclick = () => { if (!resumeRun()) alert('保存データを読み込めませんでした'); };
   const go = $('go'); go.parentNode.insertBefore(b, go.nextSibling);
 })();
