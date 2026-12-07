@@ -114,6 +114,7 @@ body.titling #sTitle,body.titling #set h3 small{display:none}
 .tag{margin:14px 0 0;font-size:15px;color:#f1e2cc;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .tbtns{width:min(320px,100%);display:flex;flex-direction:column;align-items:center;gap:18px;animation:fade 1.6s ease-out}
 .tbtns .big{flex:none;width:200px;max-width:none;min-height:48px;font-size:17px;letter-spacing:.32em;padding-left:calc(16px + .32em);border-radius:999px}
+.tbtns #cont{width:240px;min-height:56px;padding:6px 12px;line-height:1.25;font-size:16px;letter-spacing:.2em;text-indent:.2em}
 .tbtns .sub{display:flex;align-items:center;justify-content:center;width:100%}
 .tbtns .sub button{flex:none;min-height:40px;padding:0 14px;font-size:13px;font-weight:500;letter-spacing:.14em;color:#f1e2cc;text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);background:transparent;border:0;border-radius:0;box-shadow:none}
 .tbtns .sub button+button{border-left:1px solid rgba(255,214,160,.35)}
@@ -1722,7 +1723,7 @@ function resumeRun() {
   $('rsmGo').onclick = () => { $('rsm').hidden = true; audio(); startSnd(); };
   const s = loadSnap(); if (!s) return;
   const b = document.createElement('button'); b.className = 'big'; b.id = 'cont';
-  b.textContent = '続きから（' + s.score.toLocaleString() + '点・残り' + Math.max(0, Math.ceil(TIME - s.playSec)) + '秒）';
+  b.innerHTML = '続きから<small style="display:block;margin-top:2px;font-size:11px;letter-spacing:.06em;font-weight:400;opacity:.85">' + s.score.toLocaleString() + '点・残り' + Math.max(0, Math.ceil(TIME - s.playSec)) + '秒</small>';
   b.onclick = () => { if (!resumeRun()) alert('保存データを読み込めませんでした'); };
   const go = $('go'); go.parentNode.insertBefore(b, go.nextSibling);
 })();
