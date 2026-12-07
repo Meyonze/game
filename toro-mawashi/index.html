@@ -718,7 +718,7 @@ function shift() {
 function bgmMode() { if (!$('title').hidden) return 'title'; if (over) return 'end'; return fesOn() ? 'fes' : 'play'; }
 let endLock = false;
 function gameOver() {
-  over = true; raising = false; $('raise').classList.remove('on'); document.body.classList.remove('fes');
+  clearRun(); over = true; raising = false; $('raise').classList.remove('on'); document.body.classList.remove('fes');
   const place = recordRun();
   $('endT').textContent = timeUp ? 'タイムアップ' : 'おしまい';
   if (timeUp) timeUpSnd(); else endSnd();
@@ -1672,14 +1672,69 @@ $('level').addEventListener('click', () => { pst.lv++; startLevel(false); });
 const rb = $('raise');
 rb.addEventListener('pointerdown', e => { e.preventDefault(); pst.rs++; raising = true; rb.classList.add('on'); });
 ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => rb.addEventListener(ev, () => { raising = false; rb.classList.remove('on'); }));
+// ══ 続きから再開（プレイ途中のスナップショット保存） ══
+// 盤面が落ち着いている（回転・消去・落下アニメ中でない）時だけ保存する。保存できない瞬間は直前の保存から再開。
+const RUN_KEY = 'toro-mawashi-run-v1';
+function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch (e) {} }
+function boardQuiet() {
+  if (over || spin || snap || rowDrag || raising || levelWait || leveling || levelMore > 0) return false;
+  for (const row of g) for (const t of row) if (t && t.st !== 'n') return false;
+  return true;
+}
+function saveRun() {
+  try {
+    if (!boardQuiet() || !$('title').hidden || !$('end').hidden) return;
+    localStorage.setItem(RUN_KEY, JSON.stringify({v: 1, at: Date.now(), s: {
+      g: g.map(row => row.map(o => o ? o.col : -1)), nextRow: nextRow.map(o => o.col),
+      rise, score, cleared, level, chain, grace, stopT, playSec, maxChain, streak, fuel, runId, pst, judges
+    }}));
+  } catch (e) {}
+}
+function loadSnap() {
+  try {
+    const o = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+    const s = o && o.v === 1 && o.s;
+    return (s && Array.isArray(s.g) && s.g.length === ROWS && s.g.every(r => r.length === N) && s.nextRow && s.nextRow.length === N && s.playSec < TIME) ? s : null;
+  } catch (e) { return null; }
+}
+function resumeRun() {
+  const s = loadSnap(); if (!s) return false;
+  try {
+    audio(); newGame();
+    for (const row of g) for (const t of row) if (t) drop(t);
+    nextRow.forEach(drop);
+    g = s.g.map((row, r) => row.map(col => col >= 0 ? tile(col, r) : null));
+    nextRow = s.nextRow.map(col => tile(col, -1, true));
+    ({rise, score, cleared, level, chain, grace, stopT, playSec, maxChain, streak, fuel, runId} = s);
+    Object.assign(pst, s.pst || {}); judges = Array.isArray(s.judges) ? s.judges : [];
+    streakUI(false); fuelUI(); ui();
+    $('rsm').hidden = false;
+    return true;
+  } catch (e) { clearRun(); return false; }
+}
+(function () {
+  // 一時停止オーバーレイと「続きから」ボタン
+  const ov = document.createElement('div'); ov.id = 'rsm'; ov.className = 'ov'; ov.hidden = true;
+  ov.innerHTML = '<div class="card sheet" style="text-align:center"><h3>一時停止中</h3><button id="rsmGo" class="pri big">再開</button></div>';
+  document.body.appendChild(ov);
+  $('rsmGo').onclick = () => { $('rsm').hidden = true; audio(); startSnd(); };
+  const s = loadSnap(); if (!s) return;
+  const b = document.createElement('button'); b.className = 'big'; b.id = 'cont';
+  b.textContent = '続きから（' + s.score.toLocaleString() + '点・残り' + Math.max(0, Math.ceil(TIME - s.playSec)) + '秒）';
+  b.onclick = () => { if (!resumeRun()) alert('保存データを読み込めませんでした'); };
+  const go = $('go'); go.parentNode.insertBefore(b, go.nextSibling);
+})();
+setInterval(() => { if ($('rsm').hidden) saveRun(); }, 1000);
+window.addEventListener('pagehide', saveRun);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveRun(); });
 function goTitle() {
   newGame(); over = true;
   ['end', 'set', 'help', 'rankv'].forEach(id => { $(id).hidden = true; });
   $('title').hidden = false;
   document.body.classList.add('titling');
 }
-$('go').onclick = () => { audio(); newGame(); startSnd(); };
-$('again').onclick = () => { if (endLock) return; audio(); newGame(); startSnd(); };
+$('go').onclick = () => { clearRun(); audio(); newGame(); startSnd(); };
+$('again').onclick = () => { if (endLock) return; clearRun(); audio(); newGame(); startSnd(); };
 $('toTitle').onclick = () => { if (!endLock) goTitle(); };
 $('sTitle').onclick = goTitle;
 $('howb').onclick = () => { $('howMore').hidden = true; $('help').hidden = false; };
@@ -1695,7 +1750,7 @@ setInterval(() => { if (!$('title').hidden && document.visibilityState === 'visi
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  const paused = !$('set').hidden || !$('help').hidden || !$('rankv').hidden;
+  const paused = !$('set').hidden || !$('help').hidden || !$('rankv').hidden || !$('rsm').hidden;
   const hit = paused || now < hitUntil;
   if (!over && !hit) step(dt);
   updateFx(dt);
