@@ -384,6 +384,7 @@ document.getElementById('startBtn').addEventListener('click', e => { e.stopPropa
 document.getElementById('retryBtn').addEventListener('click', e => { e.stopPropagation(); retryGame(); });
 
 function startGame() {
+  clearRun();
   document.getElementById('titleScreen').style.display = 'none';
   state = 'countdown';
   reset();
@@ -772,7 +773,7 @@ function drawCat(s) {
 
 // ── Game Over ──
 function gameOver() {
-  state = 'catscene';
+  state = 'catscene'; clearRun();
   pressing = false;
   spawnParticle(PLAYER.x, PLAYER.y, '#00aaff');
   startCatAnimation();
@@ -790,6 +791,7 @@ function showGameOverScreen() {
   document.getElementById('gameoverScreen').classList.add('show');
   document.getElementById('titleHi').textContent = 'HI-SCORE: ' + fmt(hiScore);
   state = 'gameover';
+  clearRun();
 }
 
 // ── Main loop ──
@@ -819,6 +821,43 @@ function resumeGame() {
 document.addEventListener('visibilitychange', () => { if(document.hidden) pauseGame(); });
 window.addEventListener('blur', pauseGame);
 window.addEventListener('pagehide', pauseGame);
+// ══ 続きから再開（プレイ中のスナップショット保存） ══
+const RUN_KEY = 'dodgeRun-v1';
+function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch(e) {} }
+function saveRun() {
+  try {
+    if(state !== 'play') return;
+    localStorage.setItem(RUN_KEY, JSON.stringify({v:1, at:Date.now(), s:{
+      py:PLAYER.y, pvy:PLAYER.vy, obstacles, score, frame, speed, obsTicker, nextObsDist, prevLevel, levelUpTimer
+    }}));
+  } catch(e) {}
+}
+function loadSnap() { try { const o = JSON.parse(localStorage.getItem(RUN_KEY) || 'null'); return (o && o.v === 1 && o.s && Array.isArray(o.s.obstacles)) ? o.s : null; } catch(e) { return null; } }
+function resumeRun() {
+  const s = loadSnap(); if(!s) return false;
+  try {
+    reset();
+    PLAYER.y = s.py; PLAYER.vy = s.pvy; obstacles = s.obstacles; score = s.score; frame = s.frame; speed = s.speed;
+    obsTicker = s.obsTicker; nextObsDist = s.nextObsDist; prevLevel = s.prevLevel; levelUpTimer = s.levelUpTimer;
+    updateScoreDisp();
+    document.getElementById('titleScreen').style.display = 'none';
+    state = 'play'; lastT = 0; acc = 0;
+    loop();
+    pauseGame();
+    return true;
+  } catch(e) { clearRun(); return false; }
+}
+setInterval(() => { if(state === 'play' && !paused) saveRun(); }, 2000);
+window.addEventListener('pagehide', saveRun);
+window.addEventListener('blur', saveRun);
+document.addEventListener('visibilitychange', () => { if(document.hidden) saveRun(); });
+(function() {
+  const s = loadSnap(); if(!s) return;
+  const b = document.createElement('button'); b.className = 'start-btn'; b.style.marginBottom = '12px';
+  b.textContent = '▶ CONTINUE (' + fmt(s.score) + ')';
+  b.addEventListener('click', e => { e.stopPropagation(); if(!resumeRun()) alert('保存データを読み込めませんでした'); });
+  const st = document.getElementById('startBtn'); st.parentNode.insertBefore(b, st);
+})();
 function loop() {
   raf = requestAnimationFrame(loop);
   if(paused) return;

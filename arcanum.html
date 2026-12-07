@@ -1118,7 +1118,7 @@ function updateDead(){
       document.getElementById('goScore').innerHTML='SCORE<br>'+fmt(score);
       document.getElementById('newRec').classList.toggle('hide', score<hi||score===0);
       document.getElementById('ovGameover').classList.remove('hide');
-      state='gameover';
+      state='gameover'; clearRun();
     } else {
       respawn();
       state='roundstart'; stateTimer=70;
@@ -1509,6 +1509,51 @@ document.addEventListener('visibilitychange', ()=>{ if(document.hidden) autoPaus
 window.addEventListener('blur', autoPauseOnLeave);
 window.addEventListener('pagehide', autoPauseOnLeave);
 
+// ══ 続きから再開（プレイ中のスナップショット保存） ══
+const RUN_KEY='arcanum-run-v1';
+function clearRun(){ try{ localStorage.removeItem(RUN_KEY); }catch(e){} }
+function snapRun(){
+  return {score,level,lives,nextExtend,wideLevel,throughLevel,multiLevel,laserLevel,catchMode,laserPiercing,shieldActive,magnetMode,barrierCount,homingMode,breakerMode,
+    ballSpeedMult,paddleSizeBonus,ballSizeMult,chainMult,chainCount,paddle,ball,balls2,bricks,drops,lasers,stateTimer,laserCD,throughHits,
+    fireTimer,expandTimer,slowTimer,atkLevel,heavyMode,enemyBullets,enemyFireTimer,playerHasFired,scoreMult};
+}
+function saveRun(){
+  try{
+    if(state!=='play' && state!=='pause') return;
+    localStorage.setItem(RUN_KEY, JSON.stringify({v:1,at:Date.now(),s:snapRun()}));
+  }catch(e){}
+}
+function loadSnap(){ try{ const o=JSON.parse(localStorage.getItem(RUN_KEY)||'null'); return (o&&o.v===1&&o.s&&Array.isArray(o.s.bricks))?o.s:null; }catch(e){ return null; } }
+function resumeRun(){
+  const s=loadSnap(); if(!s) return false;
+  try{
+    ({score,level,lives,nextExtend,wideLevel,throughLevel,multiLevel,laserLevel,catchMode,laserPiercing,shieldActive,magnetMode,barrierCount,homingMode,breakerMode,
+      ballSpeedMult,paddleSizeBonus,ballSizeMult,chainMult,chainCount,paddle,ball,balls2,bricks,drops,lasers,stateTimer,laserCD,throughHits,
+      fireTimer,expandTimer,slowTimer,atkLevel,heavyMode,enemyBullets,enemyFireTimer,playerHasFired,scoreMult}=s);
+    parts=[];
+    document.getElementById('ovTitle').classList.add('hide');
+    document.getElementById('ovRound').classList.add('hide');
+    updateUI();
+    state='pause'; paused=true;
+    document.getElementById('ovPause').classList.remove('hide');
+    document.getElementById('btnPause').textContent='RESUME';
+    lastTs=null; acc=0;
+    if(!raf) raf=requestAnimationFrame(loop);
+    return true;
+  }catch(e){ clearRun(); return false; }
+}
+setInterval(()=>{ if(state==='play') saveRun(); }, 2000);
+window.addEventListener('pagehide', saveRun);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) saveRun(); });
+window.addEventListener('blur', saveRun);
+(function(){
+  const s=loadSnap(); if(!s) return;
+  const b=document.createElement('button'); b.className='ov-btn'; b.style.marginBottom='8px';
+  b.textContent='CONTINUE（ROUND '+s.level+' / '+s.score+'）';
+  b.addEventListener('click', ()=>{ if(!resumeRun()) alert('保存データを読み込めませんでした'); });
+  const st=document.getElementById('btnStart'); st.parentNode.insertBefore(b, st);
+})();
+
 // ── Stage select ──
 let selectedStage = 1;
 (function buildStageGrid(){
@@ -1529,6 +1574,7 @@ let selectedStage = 1;
 })();
 
 document.getElementById('btnStart').addEventListener('click', ()=>{
+  clearRun();
   document.getElementById('ovTitle').classList.add('hide');
   scoreMult=1;
   fullReset(); updateUI();
