@@ -99,6 +99,7 @@
     overflow: hidden;
   }
   .ov.hide { display:none; }
+  #menuBack{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));width:44px;height:44px;display:grid;place-items:center;padding-bottom:3px;font:26px/1 sans-serif;color:rgba(255,255,255,.5);text-decoration:none;z-index:5;-webkit-tap-highlight-color:transparent}#menuBack:active{color:#fff}
 
   .ov-h1 { font-size: clamp(14px,5vw,22px); color:#fff; text-shadow:0 0 15px #fff,0 0 30px #88f; letter-spacing:.1em; text-align:center; }
   .ov-h2 { font-size: 7px; color:#ffcc00; text-shadow:0 0 8px #fc0; letter-spacing:.1em; text-align:center; line-height:2; }
@@ -196,6 +197,7 @@
 
     <!-- Title -->
     <div class="ov" id="ovTitle">
+      <a id="menuBack" href="./" aria-label="メニューへ戻る">‹</a>
       <div class="ov-h1">ARCANUM</div>
       <div class="ov-sm">PC: ←→+SPACE &nbsp; MOBILE: DRAG+TAP</div>
       <div class="ov-h2" id="titleHi"></div>

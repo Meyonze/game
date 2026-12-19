@@ -80,6 +80,7 @@
   }
 
   /* Title / start screen */
+  #menuBack{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));width:44px;height:44px;display:grid;place-items:center;padding-bottom:3px;font:26px/1 sans-serif;color:rgba(0,221,255,.55);text-decoration:none;z-index:5;-webkit-tap-highlight-color:transparent}#menuBack:active{color:#00ddff}
   #titleScreen {
     position: absolute;
     inset: 0;
@@ -225,6 +226,7 @@
 
   <!-- Title -->
   <div id="titleScreen">
+    <a id="menuBack" href="./" aria-label="メニューへ戻る">‹</a>
     <div class="game-title">ESCAPE!</div>
     <div class="subtitle">
       深海からの脱出<br>

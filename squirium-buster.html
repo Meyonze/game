@@ -92,6 +92,7 @@ canvas{display:block;max-width:480px;width:100%;flex:1;min-height:0;}
   z-index:100;gap:16px;padding:24px;
   background:#efe7d8;
 }
+#menuBack{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));width:44px;height:44px;display:grid;place-items:center;padding-bottom:3px;font:26px/1 sans-serif;color:rgba(74,63,53,.5);text-decoration:none;z-index:5;-webkit-tap-highlight-color:transparent}#menuBack:active{color:#4a3f35}
 .screen h1{
   font-size:34px;letter-spacing:3px;
   color:#4a3f35;text-align:center;font-weight:bold;
@@ -178,6 +179,7 @@ canvas{display:block;max-width:480px;width:100%;flex:1;min-height:0;}
 
 <!-- Title -->
 <div class="screen" id="title-screen">
+  <a id="menuBack" href="./" aria-label="メニューへ戻る">‹</a>
   <canvas id="title-mascot" width="140" height="120"></canvas>
   <h1>SQUIRIUM<br>BUSTER</h1>
   <div class="tagline">— LAST LINE DEFENSE —</div>
