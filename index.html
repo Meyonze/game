@@ -28,6 +28,8 @@ body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP'
 .hero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:46px 18px 16px;margin-top:-34px;overflow:hidden;background:linear-gradient(160deg,var(--c) 0%,var(--d) 60%,#0b0f15 140%);transition:background .3s}
 .hero .bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.55;mix-blend-mode:luminosity;transition:opacity .3s}
 .hero::before{z-index:1;content:"";position:absolute;inset:0;background:radial-gradient(90% 80% at 85% 0%,rgba(255,255,255,.28),transparent 60%),linear-gradient(to bottom,rgba(11,15,21,0) 45%,#0b0f15 100%)}
+.ht{min-width:0}
+.hero p{margin-top:6px;font-size:13px;color:#eef3f9;text-shadow:0 2px 8px rgba(0,0,0,.6);letter-spacing:.03em}
 .hero>*:not(.bg){position:relative;z-index:2}
 .hero h2{font-size:24px;line-height:1.15;font-weight:800;text-shadow:0 3px 12px rgba(0,0,0,.45);overflow-wrap:anywhere;min-width:0}
 .play{flex:none;display:inline-flex;align-items:center;gap:8px;background:#fff;color:#10151c;font-weight:800;font-size:15px;letter-spacing:.08em;padding:11px 24px 11px 18px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.4)}
@@ -45,7 +47,7 @@ body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP'
 <div class="top"><h1>MEYONZE GAMES</h1><span id="cnt"></span></div>
 <section class="hero" id="hero">
   <div class="bg" id="hbg"></div>
-  <h2 id="ht"></h2>
+  <div class="ht"><h2 id="ht"></h2><p id="hd"></p></div>
   <a class="play" id="play" href="#"><i></i>PLAY</a>
 </section>
 <div class="grid" id="row"></div>
@@ -59,7 +61,7 @@ body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP'
 </div></details>
 <footer class="foot"><a href="https://x.com/meyonze34" target="_blank" rel="noopener">meyonze</a></footer>
 <script>
-var G=[{"i": "covers/nndm.webp", "hi": "covers/nndm-hero.webp", "h": "nndm/", "t": "NNDM BEAT", "c": "#46e0ff", "d": "#8a2be2"}, {"i": "covers/toro.webp", "h": "toro-mawashi/", "t": "灯籠まわし", "c": "#f6a04d", "d": "#d9482b"}, {"i": "covers/hitokoe.webp", "h": "hitokoe/", "t": "一夜千蝶", "c": "#e8bd6a", "d": "#7a2a14"}, {"i": "covers/fruits.webp", "h": "fruits-fever.html?v=13", "t": "Fruits Fever", "c": "#ff8fb1", "d": "#e8465f"}, {"i": "covers/squirium.webp", "h": "squirium-buster.html", "t": "Squirium Buster", "c": "#6ee7d8", "d": "#2a7de1"}, {"i": "covers/turn.webp", "h": "turn-burst.html?v=14", "t": "TURN BURST", "c": "#ffd34d", "d": "#f0702a"}, {"i": "covers/fish.webp", "h": "fishescape.html", "t": "Fish Escape", "c": "#5cd0ff", "d": "#1b6fb5"}, {"i": "covers/arcanum.webp", "h": "arcanum.html", "t": "ARCANUM", "c": "#b58cff", "d": "#5b3fd1"}];
+var G=[{"i": "covers/nndm.webp", "hi": "covers/nndm-hero.webp", "h": "nndm/", "t": "NNDM BEAT", "b": "その曲、叩けます。", "c": "#46e0ff", "d": "#8a2be2"}, {"i": "covers/toro.webp", "h": "toro-mawashi/", "t": "灯籠まわし", "b": "回して、灯して、夏祭り。", "c": "#f6a04d", "d": "#d9482b"}, {"i": "covers/hitokoe.webp", "h": "hitokoe/", "t": "一夜千蝶", "b": "すがる蝶を、一声で送れ。", "c": "#e8bd6a", "d": "#7a2a14"}, {"i": "covers/fruits.webp", "h": "fruits-fever.html?v=13", "t": "Fruits Fever", "b": "傷んで泣く前に、消して！", "c": "#ff8fb1", "d": "#e8465f"}, {"i": "covers/squirium.webp", "h": "squirium-buster.html", "t": "Squirium Buster", "b": "迫る列を、撃ちくずせ。", "c": "#6ee7d8", "d": "#2a7de1"}, {"i": "covers/turn.webp", "h": "turn-burst.html?v=14", "t": "TURN BURST", "b": "一手で、殲滅。", "c": "#ffd34d", "d": "#f0702a"}, {"i": "covers/fish.webp", "h": "fishescape.html", "t": "Fish Escape", "b": "押して、浮いて、逃げきれ。", "c": "#5cd0ff", "d": "#1b6fb5"}, {"i": "covers/arcanum.webp", "h": "arcanum.html", "t": "ARCANUM", "b": "砕くほど、魔法が満ちる。", "c": "#b58cff", "d": "#5b3fd1"}];
 var sel=0;
 try{var s=parseInt(localStorage.getItem('mz_sel'),10);if(s>=0&&s<G.length)sel=s}catch(e){}
 var row=document.getElementById('row');
@@ -75,7 +77,7 @@ function pick(i,smooth){
   try{localStorage.setItem('mz_sel',i)}catch(e){}
   var h=document.getElementById('hero');
   h.style.setProperty('--c',g.c);h.style.setProperty('--d',g.d);
-  document.getElementById('ht').textContent=g.t;document.getElementById('hbg').style.backgroundImage=(g.hi||g.i)?'url('+(g.hi||g.i)+')':'none';
+  document.getElementById('ht').textContent=g.t;document.getElementById('hd').textContent=g.b;document.getElementById('hbg').style.backgroundImage=(g.hi||g.i)?'url('+(g.hi||g.i)+')':'none';
   document.getElementById('play').href=g.h;
   document.getElementById('cnt').textContent=(i+1)+' / '+G.length;
   [].forEach.call(row.children,function(el,j){el.classList.toggle('on',j===i)});
