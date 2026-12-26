@@ -2,7 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{overscroll-behavior:none;overscroll-behavior-x:none}</style><script>/* edge-swipe guard: 画面端スワイプ(戻る)でゲームが離脱・リセットされるのを防ぐ */(function(){/* Chrome系は「ユーザー操作なしで積んだ履歴」を戻る時に飛ばす(PWAでスワイプ戻る=アプリ終了になる)ため、画面に触れた時にも履歴を積み直す */var armed=false;function push(){try{history.pushState({g:1},'',location.href)}catch(e){}}/* 読み込み時の履歴はユーザー操作なし扱いで飛ばされる→armedにはせず、最初の操作で必ず積む */function arm(){/* touchstart/タッチのpointerdownはユーザー操作として数えられないので、一度でも操作(sticky activation)があってから積む */if(armed)return;var ua=navigator.userActivation;if(ua&&!ua.hasBeenActive)return;armed=true;push()}push();addEventListener('popstate',function(){armed=false;push()});addEventListener('pageshow',function(e){if(e.persisted){armed=false;push()}});['pointerdown','touchstart','pointerup','touchend','click','keydown'].forEach(function(t){addEventListener(t,arm,{capture:true,passive:true})});})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{overscroll-behavior:none;overscroll-behavior-x:none}.pwa{margin:0 14px 0;background:#141b26;border:1px solid #243044;border-radius:12px;font-size:13px;line-height:1.6;color:#cfe0f5}
+.pwa summary{padding:10px 14px;font-weight:700;cursor:pointer;list-style:none}
+.pwa summary::-webkit-details-marker{display:none}
+.pwa summary::before{content:"📲 "}
+.pwa div{padding:0 14px 12px;color:#b6c6dc}
+.pwa ol{margin:2px 0 0 1.2em}
+.pwa p{margin-top:6px}
+.foot{text-align:center;padding:18px 0 max(22px,env(safe-area-inset-bottom));font-size:11px;letter-spacing:.2em;color:#4d5d73}
+.foot a{color:inherit;text-decoration:none}
+</style><script>/* edge-swipe guard: 画面端スワイプ(戻る)でゲームが離脱・リセットされるのを防ぐ */(function(){/* Chrome系は「ユーザー操作なしで積んだ履歴」を戻る時に飛ばす(PWAでスワイプ戻る=アプリ終了になる)ため、画面に触れた時にも履歴を積み直す */var armed=false;function push(){try{history.pushState({g:1},'',location.href)}catch(e){}}/* 読み込み時の履歴はユーザー操作なし扱いで飛ばされる→armedにはせず、最初の操作で必ず積む */function arm(){/* touchstart/タッチのpointerdownはユーザー操作として数えられないので、一度でも操作(sticky activation)があってから積む */if(armed)return;var ua=navigator.userActivation;if(ua&&!ua.hasBeenActive)return;armed=true;push()}push();addEventListener('popstate',function(){armed=false;push()});addEventListener('pageshow',function(e){if(e.persisted){armed=false;push()}});['pointerdown','touchstart','pointerup','touchend','click','keydown'].forEach(function(t){addEventListener(t,arm,{capture:true,passive:true})});})();</script>
 <title>Meyonze Games</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -24,7 +33,7 @@ body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP'
 .play{flex:none;display:inline-flex;align-items:center;gap:8px;background:#fff;color:#10151c;font-weight:800;font-size:15px;letter-spacing:.08em;padding:11px 24px 11px 18px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .play:active{transform:scale(.96)}
 .play i{width:0;height:0;border-left:11px solid #10151c;border-top:7px solid transparent;border-bottom:7px solid transparent}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px max(18px,env(safe-area-inset-bottom))}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px 14px}
 .cover{height:92px;background-size:cover;background-position:center;border-radius:12px;position:relative;overflow:hidden;cursor:pointer;background-image:var(--img,linear-gradient(155deg,var(--c),var(--d)));opacity:.6;transition:transform .15s,opacity .15s,box-shadow .15s;border:0;color:#fff;text-align:left;font:inherit;box-shadow:0 4px 10px rgba(0,0,0,.45)}
 .cover::before{content:"";position:absolute;inset:0;background:radial-gradient(80% 90% at 90% 0%,rgba(255,255,255,.3),transparent 60%),linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,.35) 45%,transparent 70%)}
 .cover span{position:absolute;left:11px;right:8px;bottom:9px;font-size:14px;font-weight:800;line-height:1.2;text-shadow:0 2px 6px rgba(0,0,0,.5);overflow-wrap:anywhere}
@@ -40,8 +49,17 @@ body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP'
   <a class="play" id="play" href="#"><i></i>PLAY</a>
 </section>
 <div class="grid" id="row"></div>
+<details class="pwa"><summary>ホーム画面に追加してアプリのように使う（PWA）</summary><div>
+<p>このページをホーム画面に追加すると、アイコンから全画面で起動でき、ブラウザの枠もなくなります。</p>
+<p><b>Android</b></p>
+<ol><li>ブラウザのメニュー（「⋮」または「≡」）を開く</li><li>「ホーム画面に追加」（または「アプリをインストール」「ページを追加」→「ホーム画面」）をタップ</li><li>名前を確認して「追加」</li></ol>
+<p><b>iPhone（Safari）</b></p>
+<ol><li>共有ボタン（四角から矢印が出たマーク）をタップ</li><li>「ホーム画面に追加」を選ぶ</li><li>右上の「追加」をタップ</li></ol>
+<p>※ 版によって項目名が少し違うことがあります。見当たらないときはブラウザを最新版に更新してください。</p>
+</div></details>
+<footer class="foot"><a href="https://x.com/meyonze34" target="_blank" rel="noopener">meyonze</a></footer>
 <script>
-var G=[{"i": "covers/toro.webp", "h": "toro-mawashi/", "t": "灯籠まわし", "c": "#f6a04d", "d": "#d9482b"}, {"i": "covers/hitokoe.webp", "h": "hitokoe/", "t": "一夜千蝶", "c": "#e8bd6a", "d": "#7a2a14"}, {"i": "covers/fruits.webp", "h": "fruits-fever.html?v=13", "t": "Fruits Fever", "c": "#ff8fb1", "d": "#e8465f"}, {"i": "covers/squirium.webp", "h": "squirium-buster.html", "t": "Squirium Buster", "c": "#6ee7d8", "d": "#2a7de1"}, {"i": "covers/turn.webp", "h": "turn-burst.html?v=14", "t": "TURN BURST", "c": "#ffd34d", "d": "#f0702a"}, {"i": "covers/fish.webp", "h": "fishescape.html", "t": "Fish Escape", "c": "#5cd0ff", "d": "#1b6fb5"}, {"i": "covers/arcanum.webp", "h": "arcanum.html", "t": "ARCANUM", "c": "#b58cff", "d": "#5b3fd1"}, {"i": "covers/chain.webp", "h": "chain-forge.html", "t": "CHAIN FORGE", "c": "#9aa7b8", "d": "#4a5a72"}, {"i": "covers/rift.webp", "h": "chain-forge-rift.html?v=11", "t": "一筆で、大連鎖。", "c": "#ff7a7a", "d": "#a8224a"}, {"i": "covers/neon.webp", "h": "neon-rift-duel/", "t": "NEON RIFT: DUEL", "c": "#39ffd0", "d": "#a020f0"}];
+var G=[{"i": "covers/nndm.webp", "hi": "covers/nndm-hero.webp", "h": "nndm/", "t": "NNDM BEAT", "c": "#46e0ff", "d": "#8a2be2"}, {"i": "covers/toro.webp", "h": "toro-mawashi/", "t": "灯籠まわし", "c": "#f6a04d", "d": "#d9482b"}, {"i": "covers/hitokoe.webp", "h": "hitokoe/", "t": "一夜千蝶", "c": "#e8bd6a", "d": "#7a2a14"}, {"i": "covers/fruits.webp", "h": "fruits-fever.html?v=13", "t": "Fruits Fever", "c": "#ff8fb1", "d": "#e8465f"}, {"i": "covers/squirium.webp", "h": "squirium-buster.html", "t": "Squirium Buster", "c": "#6ee7d8", "d": "#2a7de1"}, {"i": "covers/turn.webp", "h": "turn-burst.html?v=14", "t": "TURN BURST", "c": "#ffd34d", "d": "#f0702a"}, {"i": "covers/fish.webp", "h": "fishescape.html", "t": "Fish Escape", "c": "#5cd0ff", "d": "#1b6fb5"}, {"i": "covers/arcanum.webp", "h": "arcanum.html", "t": "ARCANUM", "c": "#b58cff", "d": "#5b3fd1"}];
 var sel=0;
 try{var s=parseInt(localStorage.getItem('mz_sel'),10);if(s>=0&&s<G.length)sel=s}catch(e){}
 var row=document.getElementById('row');
@@ -57,7 +75,7 @@ function pick(i,smooth){
   try{localStorage.setItem('mz_sel',i)}catch(e){}
   var h=document.getElementById('hero');
   h.style.setProperty('--c',g.c);h.style.setProperty('--d',g.d);
-  document.getElementById('ht').textContent=g.t;document.getElementById('hbg').style.backgroundImage=g.i?'url('+g.i+')':'none';
+  document.getElementById('ht').textContent=g.t;document.getElementById('hbg').style.backgroundImage=(g.hi||g.i)?'url('+(g.hi||g.i)+')':'none';
   document.getElementById('play').href=g.h;
   document.getElementById('cnt').textContent=(i+1)+' / '+G.length;
   [].forEach.call(row.children,function(el,j){el.classList.toggle('on',j===i)});
