@@ -59,7 +59,7 @@ body{background:#0b0f15;color:#eef3f9;font-family:'Hiragino Sans','Noto Sans JP'
 </div></details>
 <footer class="foot"><a href="https://x.com/meyonze34" target="_blank" rel="noopener">meyonze</a></footer>
 <script>
-var G=[{"i": "covers/toro.webp", "h": "toro-mawashi/", "t": "灯籠まわし", "c": "#f6a04d", "d": "#d9482b"}, {"i": "covers/hitokoe.webp", "h": "hitokoe/", "t": "一夜千蝶", "c": "#e8bd6a", "d": "#7a2a14"}, {"i": "covers/nndm.webp", "h": "nndm/", "t": "NNDM BEAT", "c": "#46e0ff", "d": "#8a2be2"}, {"i": "covers/fruits.webp", "h": "fruits-fever.html?v=13", "t": "Fruits Fever", "c": "#ff8fb1", "d": "#e8465f"}, {"i": "covers/squirium.webp", "h": "squirium-buster.html", "t": "Squirium Buster", "c": "#6ee7d8", "d": "#2a7de1"}, {"i": "covers/turn.webp", "h": "turn-burst.html?v=14", "t": "TURN BURST", "c": "#ffd34d", "d": "#f0702a"}, {"i": "covers/fish.webp", "h": "fishescape.html", "t": "Fish Escape", "c": "#5cd0ff", "d": "#1b6fb5"}, {"i": "covers/arcanum.webp", "h": "arcanum.html", "t": "ARCANUM", "c": "#b58cff", "d": "#5b3fd1"}];
+var G=[{"i": "covers/nndm.webp", "hi": "covers/nndm-hero.webp", "h": "nndm/", "t": "NNDM BEAT", "c": "#46e0ff", "d": "#8a2be2"}, {"i": "covers/toro.webp", "h": "toro-mawashi/", "t": "灯籠まわし", "c": "#f6a04d", "d": "#d9482b"}, {"i": "covers/hitokoe.webp", "h": "hitokoe/", "t": "一夜千蝶", "c": "#e8bd6a", "d": "#7a2a14"}, {"i": "covers/fruits.webp", "h": "fruits-fever.html?v=13", "t": "Fruits Fever", "c": "#ff8fb1", "d": "#e8465f"}, {"i": "covers/squirium.webp", "h": "squirium-buster.html", "t": "Squirium Buster", "c": "#6ee7d8", "d": "#2a7de1"}, {"i": "covers/turn.webp", "h": "turn-burst.html?v=14", "t": "TURN BURST", "c": "#ffd34d", "d": "#f0702a"}, {"i": "covers/fish.webp", "h": "fishescape.html", "t": "Fish Escape", "c": "#5cd0ff", "d": "#1b6fb5"}, {"i": "covers/arcanum.webp", "h": "arcanum.html", "t": "ARCANUM", "c": "#b58cff", "d": "#5b3fd1"}];
 var sel=0;
 try{var s=parseInt(localStorage.getItem('mz_sel'),10);if(s>=0&&s<G.length)sel=s}catch(e){}
 var row=document.getElementById('row');
@@ -75,7 +75,7 @@ function pick(i,smooth){
   try{localStorage.setItem('mz_sel',i)}catch(e){}
   var h=document.getElementById('hero');
   h.style.setProperty('--c',g.c);h.style.setProperty('--d',g.d);
-  document.getElementById('ht').textContent=g.t;document.getElementById('hbg').style.backgroundImage=g.i?'url('+g.i+')':'none';
+  document.getElementById('ht').textContent=g.t;document.getElementById('hbg').style.backgroundImage=(g.hi||g.i)?'url('+(g.hi||g.i)+')':'none';
   document.getElementById('play').href=g.h;
   document.getElementById('cnt').textContent=(i+1)+' / '+G.length;
   [].forEach.call(row.children,function(el,j){el.classList.toggle('on',j===i)});
