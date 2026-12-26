@@ -233,6 +233,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
     <div id="det"></div>
     <div id="dev" class="sub"></div>
     <button class="ghost" id="applyoff" style="display:none"></button>
+    <button class="ghost" id="calhint" style="display:none;min-height:44px;height:auto;padding:10px 16px;font-size:12px;line-height:1.6;letter-spacing:.02em;text-indent:0;text-transform:none;white-space:normal;max-width:320px"></button>
     <div class="row"><button id="retry">Retry</button><button class="ghost" id="tosel">Songs</button></div>
   </div>
 </div>
@@ -1670,7 +1671,7 @@ function startGame(){
     if(SONG.imp){EFF=effImp(SONG);buildImp(t0);var f1=T.notes.length?T.notes[0].t-t0:9;if(f1<PRELEAD){t0+=PRELEAD-f1;buildImp(t0)}SRCS=[];LAY=null;playImpAudio(EFF,t0)}
     else{SOBJ=SONG.song;build(t0);var f2=T.notes.length?T.notes[0].t-t0:9;if(f2<PRELEAD){t0+=PRELEAD-f2;build(t0)}LAY=Music.play(AC,master,BUFS,t0);SRCS=[];for(var k in LAY)SRCS.push(LAY[k].__src)}
     layGain={arp:-1,counter:-1,perc:-1};
-    S.mode='play';S.press={};S.fv=0;S.fvReady=0;S.fevEnd=0;S.fevStart=0;S.fvT=0;S.fevN=0;S.pts=0;S.fevB=0;S.snaps=[];S.ripples=[];S.fx=[];S.combo=0;S.maxCombo=0;S.cnt=[0,0,0];S.miss=0;S.breaks=0;S.done=false;S.autoDone=0;S.msT=0;S.flash=[-9,-9,-9];S.paused=false;S.lostT=-9;S.parts=[];S.devs=[];S.beam=[-9,-9,-9];S.lastComboT=-9;
+    S.mode='play';S.press={};S.fv=0;S.fvReady=0;S.fevEnd=0;S.fevStart=0;S.fvT=0;S.fevN=0;S.pts=0;S.fevB=0;S.snaps=[];S.ripples=[];S.fx=[];S.combo=0;S.maxCombo=0;S.cnt=[0,0,0];S.miss=0;S.breaks=0;S.done=false;S.autoDone=0;S.devW=[];S.msT=0;S.flash=[-9,-9,-9];S.paused=false;S.lostT=-9;S.parts=[];S.devs=[];S.beam=[-9,-9,-9];S.lastComboT=-9;
     updateLayers();
     starting=false;hideAll();$('pbtn').classList.remove('hide');
   }).catch(function(err){loadFail(String(err&&err.message||err))});
@@ -1703,7 +1704,7 @@ function trimmable(s){return !!(s.imp&&s.imp.duration>112)}
 function bkey(s,d){return s.id+'_'+d+(trimmable(s)&&SET.len==='short'?'_S':'')}
 function rankOf(p){return p>=95?'S':p>=85?'A':p>=70?'B':'C'}
 function buildSelect(){
-  var cb=$('calbanner');cb.style.display=SET.cal?'none':'';
+  var cb=$('calbanner');cb.style.display='none';
   var list=$('list');list.innerHTML='';
   var sg=$('srcseg');sg.innerHTML='';[['all','すべて'],['bundled','同梱曲'],['mine','自分の曲']].forEach(function(p){var bt=document.createElement('button');bt.textContent=p[1];if((SET.src||'all')===p[0])bt.className='on';bt.onclick=function(){SET.src=p[0];saveSet();buildSelect();fitTitles()};sg.appendChild(bt)});
   var shown=SONGS.filter(function(s){var m=SET.src||'all';return m==='all'||(m==='mine'?!!s.user:!s.user)});
@@ -1834,6 +1835,7 @@ function onDown(e){
   T.notes.forEach(function(n){if(n.lane!==lane||n.state!==0)return;var d=Math.abs(n.t-tt);if(d<bd){bd=d;best=n}});
   var id=e.pointerId||0;
   S.press[id]={lane:lane,note:null,hs:null};
+  if(S.devW){var wb=null,wd=9;T.notes.forEach(function(n){if(n.lane!==lane||n.score>0)return;var dd=Math.abs(n.t-tt);if(dd<wd){wd=dd;wb=n}});if(wb&&wd<=0.45)S.devW.push((tt-wb.t)*1000)}
   if(!best||bd>0.2*w){ripple(lane,false);return}
   var d=tt-best.t,ad=Math.abs(d),sc,lab,col;
   if(ad<0.12)S.devs.push(d*1000);
@@ -1874,6 +1876,13 @@ function judgeTick(t){
     }
   });
 }
+/* 無線イヤホンなどで、タップが一定の向きにずれ続けているかを調べる。ミスや空振りが多いだけの時は出さない。
+   ±0.12秒の外のタップも含め、近いノーツとのずれの中央値と、そろい具合で判断する */
+function lagHint(){
+  if(SET.cal)return null;var a=(S.devW||[]).slice();if(a.length<20)return null;a.sort(function(x,y){return x-y});
+  var n=a.length,med=a[Math.floor(n/2)],q1=a[Math.floor(n*.25)],q3=a[Math.floor(n*.75)];
+  var same=a.filter(function(x){return (x>0)===(med>0)&&Math.abs(x)>=50}).length/n;
+  if(Math.abs(med)>=80&&same>=.6&&(q3-q1)<=200)return Math.round(med);return null}
 function finish(){
   S.done=true;
   var sum=T.notes.reduce(function(a,n){return a+n.score},0);
@@ -1894,6 +1903,7 @@ function finish(){
     $('dev').textContent='タップのズレ 平均 '+(ar>0?'+':'')+ar+'ms'+(Math.abs(ar)<12?'(ぴったり)':ar>0?'(少しおそめ)':'(少しはやめ)');
     if(Math.abs(ar)>=12){ao.style.display='';ao.textContent='ズレ調整に反映する ('+(ar>0?'+':'')+ar+'ms)';ao.onclick=function(){setOff(SET.off+ar);ao.textContent='反映しました (現在 '+(SET.off>0?'+':'')+SET.off+'ms)';ao.onclick=null}}
   }
+  var lh=lagHint(),lb=$('calhint');if(lb){lb.style.display='none';if(lh!=null){lb.style.display='';lb.textContent='タップが'+(lh>0?'おそめ':'はやめ')+'にずれ続けています(約'+Math.abs(lh)+'ms)。無線イヤホンなら、ズレを測ると合います(10秒)';lb.onclick=function(){calRet='select';$('calbtn').onclick()}}}
   show('result');S.mode='result';resBgm();
 }
 
