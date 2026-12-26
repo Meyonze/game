@@ -1311,7 +1311,37 @@ var NoteSong=(function(){
         if(n.t-lastLane[lane]<0.12)return;
         out.push({t:Math.round(n.t*1000)/1000,lane:lane,len:hold?Math.round((len-0.05)*1000)/1000:0});ow.push(w);last=n.t;lastLane[lane]=n.t+(hold?len:0)});
       return out}
-    return {id:'m_'+Date.now().toString(36),bpm:bpm,offset:barT[0]||0,bar:beat*4,nbars:nb,barT:barT,beatT:beatT,mode:'var',fit:1,duration:dur+1.5,key:null,segments:segs,energy:energy,charts:{easy:chart('easy'),normal:chart('normal'),hard:chart('hard')},melody:mel.key,source:m.format}};
+    /* mmf専用: 旋律の譜面を土台に、ベース・打楽器・伴奏のリズムも拾って手ごたえを出す。
+       拍の取り方(旋律側)は変えない。足すのは、拍の頭や8分の表にあり、既存のノーツと離れている音だけ */
+    var TGT={easy:1.6,normal:3.1,hard:6.0},MINW={easy:.95,normal:.8,hard:.3},GAP={easy:beat*1.05,normal:beat*.62,hard:0.14};
+    var melSet={};mel.notes.forEach(function(n){melSet[n.t+'|'+n.key]=1});
+    var sup=[];
+    var bassCh=null;(function(){var by={};notes.forEach(function(n){if(isDrum(n)||melSet[n.t+'|'+n.key])return;var k=n.tr+'/'+n.ch;(by[k]=by[k]||[]).push(n.key)});
+      var bs=-1;Object.keys(by).forEach(function(k){var a=by[k];if(a.length<8)return;var m=a.reduce(function(x,y){return x+y},0)/a.length;if(m<52&&(bs<0||a.length>by[bs].length))bs=k});bassCh=bs<0?null:bs})();
+    notes.forEach(function(n){if(melSet[n.t+'|'+n.key])return;var role,lane,pr;
+      if(isDrum(n)){var k=n.key;
+        if(k<=36){role='kick';lane=0;pr=1.25}else if(k>=37&&k<=40){role='snare';lane=2;pr=1.15}else if(k>=41&&k<=50&&k!==42&&k!==44&&k!==46){role='tom';lane=k<=45?1:2;pr=.9}else return}
+      else{var key=n.tr+'/'+n.ch;if(bassCh!==null&&key===bassCh){role='bass';lane=0;pr=1.0}else{role='acc';lane=n.key<=t1?0:n.key<=t2?1:2;pr=.8}}
+      var w=metric(n);sup.push({t:n.t,e:n.e,key:n.key,role:role,lane:lane,w:w,pr:pr*(0.6+0.4*Math.min(127,n.vel||80)/127)*w})});
+    sup.sort(function(a,b){return b.pr-a.pr});
+    function augment(diff,base){
+      var out=base.slice(),mw=MINW[diff],gap=GAP[diff],cap=TGT[diff]*4,bucket={},chords=0;
+      function bk(t){return Math.floor(t/4)}
+      out.forEach(function(o){bucket[bk(o.t)]=(bucket[bk(o.t)]||0)+1});
+      function near(t){var d=9;for(var i=0;i<out.length;i++){var x=Math.abs(out[i].t-t);if(x<d)d=x}return d}
+      sup.forEach(function(c){
+        if(c.w<mw)return;if((bucket[bk(c.t)]||0)>=cap)return;
+        var d=near(c.t);
+        var chordOK=diff==='hard'&&c.w>=1.0&&d<0.03&&chords<Math.floor(nb/2);
+        if(d<gap&&!chordOK)return;
+        var lane=c.lane,tries=0;
+        function laneBusy(l){return out.some(function(o){return o.lane===l&&Math.abs(o.t-c.t)<0.12||(o.len>0&&o.lane===l&&c.t>o.t&&c.t<o.t+o.len+0.12)})}
+        while(tries<3&&(laneBusy(lane)||(chordOK&&out.some(function(o){return Math.abs(o.t-c.t)<0.03&&o.lane===lane}))))lane=(lane+1)%3,tries++;
+        if(tries>=3)return;
+        out.push({t:Math.round(c.t*1000)/1000,lane:lane,len:0});if(chordOK)chords++;bucket[bk(c.t)]=(bucket[bk(c.t)]||0)+1});
+      out.sort(function(a,b){return a.t-b.t});return out}
+    var CH={easy:augment('easy',chart('easy')),normal:augment('normal',chart('normal')),hard:augment('hard',chart('hard'))};
+    return {mver:2,id:'m_'+Date.now().toString(36),bpm:bpm,offset:barT[0]||0,bar:beat*4,nbars:nb,barT:barT,beatT:beatT,mode:'var',fit:1,duration:dur+1.5,key:null,segments:segs,energy:energy,charts:CH,melody:mel.key,source:m.format}};
   return N;
 })();
 if(typeof module!=='undefined')module.exports=NoteSong;
@@ -1990,7 +2020,7 @@ function songFromRec(rec){
   return {id:'u_'+rec.id,title:rec.name,sub:'BPM '+Math.round(o.bpm)+' · '+mmss(o.duration),lv:levelOf(o),col:'#c9a8ff',imp:o,user:true,rec:rec};
 }
 function addUserSong(rec){var s=songFromRec(rec),i;for(i=0;i<SONGS.length;i++)if(SONGS[i].id===s.id){if(SONGS[i].cover)s.cover=SONGS[i].cover;SONGS[i]=s;if(!s.cover)loadCover(s);return s}SONGS.push(s);loadCover(s);return s}
-dbTx('readonly',function(st){return st.getAll()}).then(function(recs){(recs||[]).sort(function(a,b){return a.created-b.created}).forEach(function(rec){addUserSong(rec);if(!(rec.res&&rec.res.ver>=Analyzer.VER))setTimeout(function(){bgEnqueueRedo(rec)},3000)})}).catch(function(){LIB.ok=false});
+dbTx('readonly',function(st){return st.getAll()}).then(function(recs){(recs||[]).sort(function(a,b){return a.created-b.created}).forEach(function(rec){addUserSong(rec);if(!(rec.res&&rec.res.ver>=Analyzer.VER)||(rec.res&&rec.res.mmf&&rec.mmfSrc&&(rec.res.mver||0)<2))setTimeout(function(){bgEnqueueRedo(rec)},3000)})}).catch(function(){LIB.ok=false});
 
 var AN={tok:0},TU=null;
 function setProg(v,msg){$('anbar').style.width=Math.round(v*100)+'%';if(msg)$('anmsg').textContent=msg}
