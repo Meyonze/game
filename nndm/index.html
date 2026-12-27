@@ -1837,6 +1837,9 @@ function buildSelect(){
   fitTitles();
 }
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{if(S.mode==='select')fitTitles()}catch(e){}});
+function preloadFonts(){try{if(!document.fonts||!document.fonts.load)return;var tx=(document.body.textContent||'').replace(/\s+/g,'').slice(0,1500)+'自分の曲を追加ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';try{SONGS.forEach(function(s){tx+=s.title+s.sub})}catch(e){}
+['400 13px "Michroma"','400 13px "Zen Kaku Gothic New"','500 13px "Zen Kaku Gothic New"','700 13px "Zen Kaku Gothic New"','400 13px "Cormorant Garamond"','600 13px "Cormorant Garamond"'].forEach(function(f){document.fonts.load(f,tx).catch(function(){})})}catch(e){}}
+preloadFonts();window.addEventListener('load',preloadFonts);
 function fitTitles(){}
 var SHEET=null;
 function setSheetCover(s){var e=$('dcover');if(!e)return;if(s&&s.cover){e.src=s.cover;e.style.display=''}else{e.removeAttribute('src');e.style.display='none'}}
