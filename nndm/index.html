@@ -153,7 +153,6 @@ button.ghost:active{background:rgba(255,255,255,.1)}
     <div class="set">タイミング補正<div class="step"><button id="offm" aria-label="早める">‹</button><b id="offv">0ms</b><button id="offp" aria-label="遅くする">›</button></div></div>
     <p class="hint">音が遅れて聞こえる・タップが合わない時は、ここを調整するか、下のボタンで自動で測ります。</p>
     <button class="ghost" id="calbtn">ズレを測る(10秒)</button>
-    <div class="set">ズレの自動補正<div class="seg" id="autoseg"></div></div>
     <p class="hint" id="latinfo"></p>
     <div class="sh">見た目</div>
     <div class="set">落下速度<div class="seg" id="spdseg"></div></div>
@@ -1863,7 +1862,6 @@ function buildSettings(){var cr=$('credits');if(cr){var cs=SONGS.filter(function
   (function(){var g=$('scgrid'),na=['夜の街','高架下','駅','屋上'];g.innerHTML='';
     var ab=$('scauto');ab.textContent='曲ごとに自動で選ぶ';ab.className=SET.scene===0?'seg-like on':'seg-like';ab.onclick=function(){SET.scene=0;saveSet();buildSettings()};
     na.forEach(function(n,i){var b=document.createElement('button');b.className='sct'+(SET.scene===i+1?' on':'');b.innerHTML='<img alt="" src="data:image/jpeg;base64,'+SCTH[i]+'"><span>'+n+'</span>';b.onclick=function(){SET.scene=i+1;saveSet();buildSettings()};g.appendChild(b)})})();
-  segFill('autoseg',['ON','OFF'],SET.auto?0:1,function(i){SET.auto=i?0:1;saveSet()});
   segFill('juiceseg',['ふつう','おおげさ'],SET.juice,function(i){SET.juice=i;saveSet()});
   segFill('snapseg',['On','Off'],SET.snap===0?1:0,function(i){SET.snap=i===0?1:0;saveSet();if(i===0){try{initAudio();snapClick(AC.currentTime+0.01)}catch(e){}}});
   segFill('hittseg',['手拍子','スネア','ウッド','シェイカー'],SET.hitT,function(i){SET.hitT=i;saveSet();try{initAudio();Music.hitPerc(AC,master,AC.currentTime+0.03,0.8,i)}catch(e){}});
@@ -2016,11 +2014,9 @@ function finish(){
   if(avg==null)$('dev').textContent='';
   else{
     var ar=Math.round(avg);
-    if(SET.auto&&S.devs.length>=30&&Math.abs(ar)>=10&&!S.autoDone){S.autoDone=1;var st=Math.round(ar*0.7);setOff(SET.off+st);$('dev').textContent='タップのズレ 平均 '+(ar>0?'+':'')+ar+'ms → 自動で '+(st>0?'+':'')+st+'ms 補正しました(現在 '+(SET.off>0?'+':'')+SET.off+'ms)';ao.style.display='none';show('result');S.mode='result';resBgm();return}
     $('dev').textContent='タップのズレ 平均 '+(ar>0?'+':'')+ar+'ms'+(Math.abs(ar)<12?'(ぴったり)':ar>0?'(少しおそめ)':'(少しはやめ)');
-    if(Math.abs(ar)>=12){ao.style.display='';ao.textContent='ズレ調整に反映する ('+(ar>0?'+':'')+ar+'ms)';ao.onclick=function(){setOff(SET.off+ar);ao.textContent='反映しました (現在 '+(SET.off>0?'+':'')+SET.off+'ms)';ao.onclick=null}}
   }
-  var lh=lagHint(),lb=$('calhint');if(lb){lb.style.display='none';if(lh!=null){lb.style.display='';lb.textContent='タップが'+(lh>0?'おそめ':'はやめ')+'にずれ続けています(約'+Math.abs(lh)+'ms)。無線イヤホンなら、ズレを測ると合います(10秒)';lb.onclick=function(){calRet='select';$('calbtn').onclick()}}}
+  var lh=lagHint();try{var hs=JSON.parse(localStorage.getItem('ameda_lagh')||'[]');if((S.devW||[]).length>=20){hs.push(lh==null?0:lh);hs=hs.slice(-3);localStorage.setItem('ameda_lagh',JSON.stringify(hs))}lh=(hs.length>=3&&hs.every(function(v){return v&&v*hs[0]>0}))?Math.round(hs.reduce(function(a,b){return a+b},0)/3):null}catch(e){lh=null}var lb=$('calhint');if(lb){lb.style.display='none';if(lh!=null){lb.style.display='';lb.textContent='タップが'+(lh>0?'おそめ':'はやめ')+'にずれ続けています(3曲連続・約'+Math.abs(lh)+'ms)。無線イヤホンなら、ズレを測ると合います(10秒)';lb.onclick=function(){calRet='select';$('calbtn').onclick()}}}
   show('result');S.mode='result';resBgm();
 }
 
