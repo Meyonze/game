@@ -68,7 +68,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 #det{color:#a9b7d2;font-size:12px;line-height:2;letter-spacing:.1em}
 #badge{font:500 11px var(--sans);letter-spacing:.4em;text-indent:.4em;color:var(--acc);border-top:1px solid rgba(255,217,168,.5);border-bottom:1px solid rgba(255,217,168,.5);padding:5px 14px}
 #badge:empty{display:none}
-#cal-circle{width:112px;height:112px;border-radius:50%;border:1px solid rgba(190,215,255,.5);display:grid;place-items:center;font:300 34px var(--serif);box-shadow:0 0 30px rgba(88,216,255,.25),inset 0 0 22px rgba(88,216,255,.12);transition:transform .08s,background .08s}
+#cal-circle{width:84px;height:84px;margin:0 auto;border-radius:50%;border:1px solid rgba(190,215,255,.5);display:grid;place-items:center;font:300 34px var(--serif);box-shadow:0 0 30px rgba(88,216,255,.25),inset 0 0 22px rgba(88,216,255,.12);transition:transform .08s,background .08s}
 #cal-circle.p{transform:scale(1.1);background:rgba(88,216,255,.25)}
 #title{justify-content:center;gap:18px}
 #title .btns{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:22px}
@@ -173,6 +173,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
   <div class="panel">
     <h2>Calibrate</h2>
     <p class="sub" id="calmsg">クリック音に合わせて、円をタップ(8回)</p>
+    <canvas id="calcv" width="300" height="230" style="width:300px;height:230px;display:block;margin:6px auto 10px;border-radius:14px;background:rgba(8,12,30,.55);border:1px solid rgba(160,190,255,.25)"></canvas>
     <div id="cal-circle">–</div>
     <button class="ghost" id="calcancel">Cancel</button>
   </div>
@@ -1883,10 +1884,22 @@ $('calbanner').onclick=function(){calRet='select';$('calbtn').onclick()};
 /* ズレ測定用の短い曲: 「歓喜の歌」(ベートーヴェン、著作権切れ)をその場で合成。カウント4つのあと、音が鳴るたびに全部タップ */
 var CALMEL=(function(){var n={C:523.25,D:587.33,E:659.25,F:698.46,G:783.99};
   var A='E1 E1 F1 G1 G1 F1 E1 D1 C1 C1 D1 E1 E1 D1 D2',B='E1 E1 F1 G1 G1 F1 E1 D1 C1 C1 D1 E1 D1 C1 C2';
-  var out=[],t=0;(A+' '+B).split(' ').forEach(function(s){var d=+s[1];out.push({t:t,f:n[s[0]],d:d});t+=d});return out})();
+  var out=[],t=0;(A+' '+B).split(' ').forEach(function(s){var d=+s[1];out.push({t:t,f:n[s[0]],d:d,n:s[0]});t+=d});return out})();
 function calTone(at,f,dur){var o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain();o.type='triangle';o2.type='sine';o.frequency.value=f;o2.frequency.value=f*2;
   g.gain.setValueAtTime(0.0001,at);g.gain.linearRampToValueAtTime(0.22,at+0.004);g.gain.exponentialRampToValueAtTime(0.0008,at+Math.min(dur,0.9));
   o.connect(g);o2.connect(g);g.connect(master);o.start(at);o2.start(at);o.stop(at+dur+0.1);o2.stop(at+dur+0.1)}
+var CALLANE={C:0,D:0,E:1,F:2,G:2};
+function calDraw(){
+  var cv=$('calcv');if(!cv||!CAL||S.mode!=='calib'){return}
+  var g=cv.getContext('2d'),w=300,h=230,jy=190,spd=170; /* 1秒で170px */
+  g.clearRect(0,0,w,h);
+  for(var k=0;k<3;k++){g.fillStyle='rgba(120,160,255,.07)';g.fillRect(k*100+2,0,96,h)}
+  g.fillStyle='rgba(190,215,255,.7)';g.fillRect(0,jy-1,w,2);
+  var now_=AC.currentTime,sh=CAL.vis||0; /* 目に見えるノーツは、タップから推定した「聞こえる時刻」に寄せていく */
+  for(var i=0;i<CAL.clicks.length;i++){var dt=CAL.clicks[i]+sh-now_,y=jy-dt*spd;if(y<-12||y>h+12)continue;
+    var m=CALMEL[i],a=dt<-0.05?Math.max(0,1+dt*4):1;g.globalAlpha=a;g.fillStyle='#8fe3ff';g.shadowColor='#58d8ff';g.shadowBlur=8;
+    g.fillRect((CALLANE[m.n]||0)*100+10,y-7,80,14);g.shadowBlur=0}
+  g.globalAlpha=1;requestAnimationFrame(calDraw)}
 $('calbtn').onclick=function(){
   initAudio();
   var beat=0.6,t0=AC.currentTime+1.0,clicks=[],i;
@@ -1894,9 +1907,9 @@ $('calbtn').onclick=function(){
   CALMEL.forEach(function(m){var at=t0+(4+m.t)*beat;clicks.push(at);calTone(at,m.f,m.d*beat)});
   var end=t0+(4+CALMEL[CALMEL.length-1].t+2)*beat;
   CAL={clicks:clicks,diffs:[],done:false,ret:calRet};calRet='settings';
-  $('calmsg').textContent='「歓喜の歌」に合わせて、音が鳴るたびにまるをタップ(約22秒)';
+  $('calmsg').textContent='「歓喜の歌」に合わせて、音を聞いて、鳴るたびに画面をタップ(約22秒)。ノーツは目安です';
   $('cal-circle').textContent='–';
-  S.mode='calib';show('calib');
+  S.mode='calib';show('calib');requestAnimationFrame(calDraw);
   setTimeout(function(){if(CAL&&!CAL.done)finishCal()},(end+0.5-AC.currentTime)*1000);
 };
 $('calcancel').onclick=function(){var r=CAL&&CAL.ret;CAL=null;if(r==='select')toSelect();else backToSettings()};
@@ -1905,7 +1918,7 @@ $('calib').addEventListener('pointerdown',function(e){
   var lag=0;if(e.timeStamp){lag=(performance.now()-e.timeStamp)/1000;if(lag<0||lag>0.2)lag=0}
   var raw=AC.currentTime-lag,best=null,bd=9;
   CAL.clicks.forEach(function(c){var d=Math.abs(raw-c);if(d<bd){bd=d;best=c}});
-  if(bd<0.3)CAL.diffs.push(raw-best);
+  if(bd<0.3){CAL.diffs.push(raw-best);var rc=CAL.diffs.slice(-4).slice().sort(function(a,b){return a-b});CAL.vis=Math.max(-0.1,Math.min(0.5,rc[Math.floor(rc.length/2)]))}
   var c=$('cal-circle');c.classList.add('p');c.textContent=CAL.diffs.length;setTimeout(function(){c.classList.remove('p')},90);
 });
 function finishCal(){
