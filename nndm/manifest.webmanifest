@@ -1,0 +1,39 @@
+{
+ "id": "./",
+ "name": "NNDM BEAT",
+ "short_name": "NNDM BEAT",
+ "description": "手持ちの曲で遊べる、3レーンの夜の街の音ゲー",
+ "lang": "ja",
+ "start_url": "./?pwa=1",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#04060f",
+ "theme_color": "#04060f",
+ "icons": [
+  {
+   "src": "pwa/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "pwa/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "pwa/maskable-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "pwa/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
