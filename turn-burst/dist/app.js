@@ -787,6 +787,21 @@
     saveRun();sound.start();updateHUD();updateHint();resize();
     if(game.phase==='won')showResult();else if(game.phase==='upgrade')showUpgrade();else if(game.phase==='rest')showRest();else banner(`RESUME / ${game.stage.name}`);
   });
+  // 「‹」：タイトルではメニューへ（リンクのまま）。プレイ中は確認のうえ、記録を保存してタイトルへ戻る。
+  function backToTitle(){
+    if(animation){setTimeout(backToTitle,60);return;}
+    if(['upgrade-screen','result-screen','help-screen','rest-screen','sound-screen'].some(id=>!$(id).hidden)||victoryScene)return;
+    saveRun();sound.stop();started=false;selection=null;pointer=null;upgradePress=null;helpOpen=false;
+    try{savedRun=Game.restore(JSON.parse(localStorage.getItem('turn-burst-run-v2')||'null'));}catch{savedRun=null;}
+    if(savedRun){$('continue').hidden=false;$('start').classList.add('secondary-button');$('start').innerHTML='最初から出撃 <span>↗</span>';}
+    $('start-screen').hidden=false;updateHint();
+  }
+  $('back-link').addEventListener('click',e=>{
+    if(!$('start-screen').hidden)return;
+    e.preventDefault();
+    if(!started||game.phase!=='play')return;
+    mzBack.ask({note:'途中の記録は保存されます。タイトルの「続きから出撃」で再開できます。',leave:backToTitle});
+  });
   function openHelp(){
     if(animation||soundOpen)return;helpOpen=true;selection=null;pointer=null;$('help-screen').hidden=false;
     $('equipment-help').innerHTML='<div class="eyebrow accent" style="margin-top:20px">現在の装備</div><div class="equipment-row" style="--card:#7eeaff"><span>↟ 貫通射撃 ＋ ◎ 衝撃波</span><p>進んだ方向に射程4・2ダメージの貫通弾。自分と周囲8マスに1ダメージ。</p></div>'+UPGRADES.filter(u=>game.weapons[u.id]).map(u=>`<div class="equipment-row" style="--card:${u.color}"><span>${u.icon} ${u.name} LV.${game.weapons[u.id]}</span><p>${u.desc[game.weapons[u.id]-1]}</p></div>`).join('');
