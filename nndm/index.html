@@ -63,6 +63,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 #pbtn.hide{display:none}
 #rank{font:500 13px var(--mincho);letter-spacing:.5em;margin-right:-.5em;color:var(--acc)}
 #grade{font:300 120px/1 var(--serif);color:#f2f8ff;text-shadow:0 0 36px rgba(88,216,255,.55);margin:-2px 0 -6px}
+#grade.l2{font-size:96px}#grade.l3{font-size:78px;text-shadow:0 0 44px rgba(255,200,130,.85),0 0 14px rgba(255,240,200,.7)}
 #grade.s{color:#fff3dc;text-shadow:0 0 40px rgba(255,200,130,.6)}
 #pct{font:300 30px/1 var(--serif);letter-spacing:.14em;color:#fff}
 #det{color:#a9b7d2;font-size:12px;line-height:2;letter-spacing:.1em}
@@ -90,7 +91,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 .drow{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:8px 18px;border-radius:14px;border:1px solid rgba(170,200,255,.22);background:rgba(255,255,255,.04);color:var(--ink);text-indent:0;letter-spacing:.14em;text-align:left;font:500 15px var(--sans)}
 .drow:active{background:rgba(255,255,255,.12)}
 .drow .dn{flex:1;text-transform:uppercase}.drow .dl{display:flex;align-items:center;gap:8px}
-.drow .db{min-width:48px;text-align:right;font:300 24px/1 var(--serif);color:var(--acc)}
+.drow .db{min-width:58px;text-align:right;font:300 24px/1 var(--serif);color:var(--acc)}
 
 .ov{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
@@ -114,6 +115,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 .set.col{flex-direction:column;align-items:stretch;gap:8px}
 .seg.full{width:100%}.seg.full button{flex:1;padding:0 2px;letter-spacing:.08em;text-indent:0}
 #settings .set{white-space:nowrap}
+#bklist label{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13px;color:#c3d0e8;letter-spacing:.04em}#bklist input{width:18px;height:18px;accent-color:#58d8ff;flex:none}#bklist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#bklist i{font-style:normal;font-size:11px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -164,11 +166,27 @@ button.ghost:active{background:rgba(255,255,255,.1)}
     <div class="set col">叩いた音(自分の曲)<div class="seg full" id="hituseg"></div></div>
     <div class="set col">叩いた音の種類<div class="seg full" id="hittseg"></div></div>
     <div class="set">振動<div class="seg" id="vibseg"></div></div>
+    <div class="sh">バックアップ</div>
+    <p class="hint">読み込んだ曲・ベストスコア・設定を1つのファイルに書き出せます。機種変更や別のブラウザへの引っ越しに使えます。</p>
+    <button class="ghost" id="bkout">バックアップを保存</button>
+    <button class="ghost" id="bkin">バックアップから戻す</button>
+    <input type="file" id="bkfile" style="display:none">
     <p class="hint" id="credits" style="opacity:.7"></p>
     <button id="setback">Close</button>
   </div>
 </div>
 
+<div class="ov hide" id="bk">
+  <div class="panel">
+    <h2>Backup</h2>
+    <p class="hint" style="text-align:center">書き出す曲を選んでください。スコアと設定は、いつも入ります。曲をすべて外すと、スコアと設定だけの小さなファイルになります。</p>
+    <div id="bklist" style="width:100%;max-height:44vh;overflow-y:auto;text-align:left"></div>
+    <p class="hint" id="bksize" style="text-align:center"></p>
+    <p class="hint" id="bkmsg" style="text-align:center"></p>
+    <button id="bkgo">保存する</button>
+    <button class="ghost" id="bkcancel">Cancel</button>
+  </div>
+</div>
 <div class="ov hide" id="calib">
   <div class="panel">
     <h2>Calibrate</h2>
@@ -1769,7 +1787,7 @@ function energyAt(t){
 var S={mode:'title',press:{},ripples:[],fx:[],combo:0,maxCombo:0,cnt:[0,0,0],miss:0,breaks:0,done:false,flash:[-9,-9,-9],paused:false,lostT:-9,parts:[],devs:[],beam:[-9,-9,-9],lastComboT:-9};
 function CL(){return (SET.cal?0:(AC.outputLatency||AC.baseLatency||OUTLAT||0))+SET.off/1000}
 function now(){return AC?AC.currentTime-CL():0}
-var SCREENS=['title','select','settings','calib','pause','result','loading','analyze','tune'];
+var SCREENS=['title','select','settings','bk','calib','pause','result','loading','analyze','tune'];
 function show(id){if(id!=='select'){var dsh=document.getElementById('dsheet');if(dsh)dsh.classList.add('hide')}SCREENS.forEach(function(s){$(s).classList.toggle('hide',s!==id)});$('pbtn').classList.add('hide');var bk=$('back');if(bk)bk.style.display=''}
 function hideAll(){SCREENS.forEach(function(s){$(s).classList.add('hide')});var bk=$('back');if(bk)bk.style.display='none'}
 var starting=false;
@@ -1822,7 +1840,7 @@ $('tosel').onclick=toSelect;
 $('retry').onclick=startGame;
 function trimmable(s){return !!(s.imp&&s.imp.duration>112)}
 function bkey(s,d){return s.id+'_'+d+(trimmable(s)&&SET.len==='short'?'_S':'')}
-function rankOf(p){return p>=95?'S':p>=85?'A':p>=70?'B':'C'}
+function rankOf(p){return p>=2000?'SSS':p>=1000?'SS':p>=95?'S':p>=85?'A':p>=70?'B':'C'}
 function buildSelect(){
   var cb=$('calbanner');cb.style.display='none';
   var list=$('list');list.innerHTML='';
@@ -2020,12 +2038,13 @@ function lagHint(){
 function finish(){
   S.done=true;if(CALRUN)return finishCalRun();
   var sum=T.notes.reduce(function(a,n){return a+n.score},0);
-  var pct=Math.round(sum/T.total*100),rk=rankOf(pct);
-  var names={S:'BRILLIANT',A:'RADIANT',B:'STEADY',C:'FAINT'};
-  var k=bkey(SONG,DIFF),isBest=BESTS[k]==null||pct>BESTS[k];
-  if(isBest){BESTS[k]=pct;saveBest()}
+  var pct=Math.round(sum/T.total*100);
   var allP=S.miss===0&&S.breaks===0&&S.cnt[1]===0&&S.cnt[2]===0,fc=S.miss===0&&S.breaks===0;
-  $('rank').textContent=names[rk];$('grade').textContent=rk;$('grade').className=(rk==='S'||rk==='A')?'s':'';$('pct').textContent=pct+'%';
+  var enc=pct+(allP?2000:fc?1000:0),rk=rankOf(enc); /* 全部つなげばSS、全部PERFECTならSSS(得点に関係なく)。ベストは enc で記録 */
+  var names={SSS:'LEGENDARY',SS:'BRILLIANT',S:'BRILLIANT',A:'RADIANT',B:'STEADY',C:'FAINT'};
+  var k=bkey(SONG,DIFF),isBest=BESTS[k]==null||enc>BESTS[k];
+  if(isBest){BESTS[k]=enc;saveBest()}
+  $('rank').textContent=names[rk];$('grade').textContent=rk;$('grade').className=(rk==='S'||rk==='A'||rk==='SS'||rk==='SSS'?'s ':'')+(rk.length>1?'l'+rk.length:'');$('pct').textContent=pct+'%';
   $('badge').textContent=allP?'ALL PERFECT':fc?'FULL COMBO':'';
   $('det').innerHTML='<b style="color:#fff;font-weight:700">'+SONG.title+'</b> · <span style="color:'+SONG.col+'">'+DIFFS[DIFF].n+'</span><br>Perfect '+S.cnt[0]+' · Great '+S.cnt[1]+' · Good '+S.cnt[2]+'<br>Miss '+(S.miss+S.breaks)+' · Max Combo '+S.maxCombo+'<br>Score '+Math.round((sum+S.fevB)/T.total*1000000).toLocaleString()+(S.fevN?' <span style="color:#ff9ac8">FEVER ×'+S.fevN+'</span>':'')+(isBest?'<br><span style="color:#ffd9a8">New Best</span>':'');
   var avg=S.devs.length>=10?S.devs.reduce(function(a,b){return a+b},0)/S.devs.length:null,ao=$('applyoff');
@@ -2294,6 +2313,60 @@ async function userTune(s){
   var out=await analyzeBytes(s.rec.bytes,s.title,tok,s.rec.params&&{bpm:s.rec.params.bpm,offAdd:s.rec.params.offAdd});if(!out)return;
   openTune({name:s.title,bytes:s.rec.bytes,x:out.x,cache:{F:out.r.F,T:out.r.T},res:out.r.res,bpm:out.r.res.bpm,offAdd:(s.rec.params&&s.rec.params.offAdd)||0,win:(s.rec.params&&s.rec.params.window)||null,rec:s.rec});
 }
+
+/* ===== バックアップ(書き出し/読み込み) =====
+   ファイル形式: 'NNDMBK01' + ヘッダ長(4バイト) + ヘッダJSON + 曲ごとの音声データ(順に連結)。
+   入るもの: 読み込んだ曲(音声・譜面)、ベストスコア、設定。ズレ調整は端末ごとに違うので入れない/戻さない */
+var BKS=null;
+function fmtMB(n){return (n/1048576).toFixed(n<1048576*10?1:0)+'MB'}
+function bkSize(){var tot=0,n=0;BKS.forEach(function(it){if(it.on){tot+=it.size;n++}});$('bksize').textContent=n+'曲 · 約'+fmtMB(tot+50000)+'のファイルになります'}
+$('bkout').onclick=async function(){
+  var recs=[];try{recs=await dbTx('readonly',function(st){return st.getAll()})||[]}catch(e){}
+  recs.sort(function(a,b){return a.created-b.created});
+  BKS=recs.map(function(r){return {rec:r,on:true,size:(r.bytes?r.bytes.byteLength:0)+(r.mmfSrc?r.mmfSrc.byteLength:0)}});
+  var box=$('bklist');box.innerHTML='';
+  if(!BKS.length)box.innerHTML='<p class="hint" style="text-align:center">読み込んだ曲はありません(スコアと設定だけ保存します)</p>';
+  BKS.forEach(function(it){var lb=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.checked=true;
+    cb.onchange=function(){it.on=cb.checked;bkSize()};
+    var sp=document.createElement('span');sp.textContent=it.rec.name;var sz=document.createElement('i');sz.textContent=fmtMB(it.size);
+    lb.appendChild(cb);lb.appendChild(sp);lb.appendChild(sz);box.appendChild(lb)});
+  $('bkmsg').textContent='';$('bkgo').disabled=false;$('bkgo').style.display='';$('bkcancel').textContent='Cancel';bkSize();S.mode='bk';show('bk')};
+$('bkcancel').onclick=function(){backToSettings()};
+$('bkgo').onclick=async function(){
+  try{
+    $('bkgo').disabled=true;$('bkmsg').textContent='作っています…';
+    var parts=[],songs=[];
+    BKS.forEach(function(it){if(!it.on)return;var r=it.rec;
+      var res=JSON.stringify(r.res,function(k,v){return (k==='bytes'||k==='audio')&&v&&typeof v==='object'?undefined:v});
+      songs.push({id:r.id,name:r.name,created:r.created,params:r.params||null,res:res,bl:r.bytes?r.bytes.byteLength:0,ml:r.mmfSrc?r.mmfSrc.byteLength:0});
+      if(r.bytes)parts.push(r.bytes);if(r.mmfSrc)parts.push(r.mmfSrc)});
+    var st={};for(var k in SET)if(k!=='off'&&k!=='cal')st[k]=SET[k];
+    var head=new TextEncoder().encode(JSON.stringify({v:1,t:Date.now(),set:st,bests:BESTS,songs:songs}));
+    var hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,head.length,true);
+    var blob=new Blob([new TextEncoder().encode('NNDMBK01'),hl,head].concat(parts),{type:'application/octet-stream'});
+    var d=new Date(),p2=function(n){return (n<10?'0':'')+n},nm='nndm-backup-'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'.nndmbk';
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nm;document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);
+    $('bkmsg').textContent='保存しました('+nm+')。ダウンロードフォルダを確認してください';$('bkgo').disabled=false;
+  }catch(e){$('bkmsg').textContent='書き出せませんでした。曲を減らして、もう一度試してください('+(e&&e.message||e)+')';$('bkgo').disabled=false}};
+$('bkin').onclick=function(){$('bkfile').click()};
+$('bkfile').onchange=async function(){
+  var f=this.files&&this.files[0];this.value='';if(!f)return;
+  S.mode='bk';show('bk');$('bklist').innerHTML='';$('bksize').textContent='';$('bkgo').style.display='none';$('bkmsg').textContent='読み込んでいます…';
+  var done=function(msg){$('bkmsg').textContent=msg;$('bkgo').style.display='';setTimeout(function(){},0)};
+  try{
+    var mg=new TextDecoder().decode(await f.slice(0,8).arrayBuffer());if(mg!=='NNDMBK01'){done('このファイルはバックアップではありません');return}
+    var hl=new DataView(await f.slice(8,12).arrayBuffer()).getUint32(0,true),h=JSON.parse(new TextDecoder().decode(await f.slice(12,12+hl).arrayBuffer()));
+    var off=12+hl,n=0;
+    for(var i=0;i<h.songs.length;i++){var s=h.songs[i];$('bkmsg').textContent='曲を戻しています '+(i+1)+'/'+h.songs.length;
+      var bytes=s.bl?await f.slice(off,off+s.bl).arrayBuffer():null;off+=s.bl;var ms=s.ml?await f.slice(off,off+s.ml).arrayBuffer():null;off+=s.ml;
+      var rec={id:s.id,name:s.name,bytes:bytes,res:JSON.parse(s.res),params:s.params,created:s.created};if(ms)rec.mmfSrc=ms;
+      await dbTx('readwrite',function(st){return st.put(rec)});addUserSong(rec);n++}
+    var nb=0;for(var k in (h.bests||{})){if(BESTS[k]==null||h.bests[k]>BESTS[k]){BESTS[k]=h.bests[k];nb++}}saveBest();
+    var cnt=0;for(var q in (h.set||{})){if(q==='off'||q==='cal')continue;SET[q]=h.set[q];cnt++}saveSet();
+    done('戻しました(曲 '+n+'・スコア '+nb+'件・設定)。ズレ調整は端末ごとに違うので、そのままです');
+    $('bkcancel').textContent='Close';
+  }catch(e){done('戻せませんでした('+(e&&e.message||e)+')')}};
 
 /* ===== 描画(WebGL本体 + 文字だけ2Dで重ねる。WebGLが使えないときは簡易表示) ===== */
 var useGL=/nogl/.test(location.search)?false:GLR.init(glc);
