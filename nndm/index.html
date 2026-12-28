@@ -2701,6 +2701,7 @@ window.__ameda={get WAIT(){return LASTWAIT},chartLv:chartLv,songLvs:songLvs,fing
 })();
 </script>
 <script>/* ホーム画面から単体のアプリとして開いた時は、メニューへ戻る矢印は使わない(メニュー側のアプリで開いた時は残る) */(function(){try{var st=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;if(st&&/[?&]pwa=1/.test(location.search))sessionStorage.setItem('nndm_pwa','1');if(sessionStorage.getItem('nndm_pwa')==='1'){var b=document.getElementById('back');if(b)b.parentNode.removeChild(b)}}catch(e){}})()</script>
+<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){})})</script>
 </body>
 </html>
 
