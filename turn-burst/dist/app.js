@@ -792,7 +792,7 @@
     $('equipment-help').innerHTML='<div class="eyebrow accent" style="margin-top:20px">現在の装備</div><div class="equipment-row" style="--card:#7eeaff"><span>↟ 貫通射撃 ＋ ◎ 衝撃波</span><p>進んだ方向に射程4・2ダメージの貫通弾。自分と周囲8マスに1ダメージ。</p></div>'+UPGRADES.filter(u=>game.weapons[u.id]).map(u=>`<div class="equipment-row" style="--card:${u.color}"><span>${u.icon} ${u.name} LV.${game.weapons[u.id]}</span><p>${u.desc[game.weapons[u.id]-1]}</p></div>`).join('');
   }
   function closeHelp(){helpOpen=false;$('help-screen').hidden=true;updateHint();}
-  $('help').addEventListener('click',openHelp);$('close-help').addEventListener('click',closeHelp);$('loadout').addEventListener('click',openHelp);
+  $('help').addEventListener('click',openHelp);$('close-help').addEventListener('click',closeHelp);$('leave-menu').addEventListener('click',()=>{saveRun();});$('loadout').addEventListener('click',openHelp);
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
       if(victoryScene&&victoryScene.pausedAt===null)victoryScene.pausedAt=performance.now();
