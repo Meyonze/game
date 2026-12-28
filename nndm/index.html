@@ -1108,9 +1108,11 @@ var FS_NOTE='#version 300 es\nprecision highp float;\n'+
 ' else{float up=-l.y;float len=vLen;\n'+
 '   float w=r*(1.08+.08*act);float lat=abs(l.x);float inb=step(-r*.1,up)*step(up,len+r*.05);\n'+
 '   float ins=smoothstep(w,w*.9,lat)*inb;float border=exp(-pow((lat-w*.94)/(w*.075),2.))*inb;\n'+
-'   float ph2=(up-lat*.75)/(r*1.15)+uT*(act>0.?3.2:.7)+ph*.1;float chev=exp(-pow((fract(ph2)-.5)/.11,2.));\n'+
-'   o+=col*ins*(.34+act*.5)+col*chev*ins*(.60+act*.8)+vec3(1.)*border*(.75+act*.45);\n'+
-'   float cap=exp(-pow((up-len)/(r*.13),2.))*smoothstep(w*1.12,w*.9,lat);o+=vec3(1.)*cap*(1.1+act*.5);\n'+
+'   float fr=clamp(up/max(len,1.),0.,1.);float grad=1.-.28*fr;\n'+
+'   float shim=act>0.?exp(-pow((fract(up/(r*7.)-uT*1.1)-.5)/.2,2.))*.22:0.;\n'+
+'   o+=col*ins*(.36+act*.55)*grad+col*ins*shim+vec3(1.)*ins*act*.07+vec3(1.)*border*(.8+act*.5);\n'+
+'   float cap=exp(-pow((up-len)/(r*.2),2.))*smoothstep(w*1.2,w*1.0,lat);o+=mix(col,vec3(1.),.6)*cap*(1.5+act*.5);\n'+
+'   float st=exp(-pow(up/(r*.14),2.))*smoothstep(w*1.0,w*.85,lat)*inb;o+=vec3(1.)*st*.5;\n'+
 '   o+=col*exp(-pow(lat/(w*2.4),2.))*inb*(.10+act*.2)*smoothstep(5.8,3.,lat/r);}\n'+
 ' oC=vec4(o*al*.6,0.);}\n';
 
