@@ -135,7 +135,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 
 <div class="ov hide" id="select">
   <h2>Select</h2>
-  <button class="ghost" id="calbanner" style="display:none;min-height:40px;font-size:12px;letter-spacing:.02em;text-indent:0;text-transform:none;white-space:nowrap">無線イヤホンなら、先にズレを測る(約21秒)</button>
+  <button class="ghost" id="calbanner" style="display:none;min-height:40px;font-size:12px;letter-spacing:.02em;text-indent:0;text-transform:none;white-space:nowrap">無線イヤホンなら、先にズレを測る</button>
   <input type="file" id="pick" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.mmf" hidden>
   <div class="seg" id="srcseg"></div>
   <button class="ghost" id="reordbtn" style="display:none">並べ替え</button>
@@ -157,7 +157,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
     <div class="sh">タイミング</div>
     <div class="set">タイミング補正<div class="step"><button id="offm" aria-label="早める">‹</button><b id="offv">0ms</b><button id="offp" aria-label="遅くする">›</button></div></div>
     <p class="hint">音が遅れて聞こえる・タップが合わない時は、ここを調整するか、下のボタンで自動で測ります。</p>
-    <button class="ghost" id="calbtn">ズレを測る(約21秒)</button>
+    <button class="ghost" id="calbtn">ズレを測る</button>
     <p class="hint" id="latinfo"></p>
     <div class="sh">見た目</div>
     <div class="set">落下速度<div class="seg" id="spdseg"></div></div>
@@ -2091,7 +2091,7 @@ function finish(){
     var ar=Math.round(avg);
     $('dev').textContent='タップのズレ 平均 '+(ar>0?'+':'')+ar+'ms'+(Math.abs(ar)<12?'(ぴったり)':ar>0?'(少しおそめ)':'(少しはやめ)');
   }
-  var lh=lagHint();try{var hs=JSON.parse(localStorage.getItem('ameda_lagh')||'[]');if((S.devW||[]).length>=20){hs.push(lh==null?0:lh);hs=hs.slice(-3);localStorage.setItem('ameda_lagh',JSON.stringify(hs))}lh=(hs.length>=3&&hs.every(function(v){return v&&v*hs[0]>0}))?Math.round(hs.reduce(function(a,b){return a+b},0)/3):null}catch(e){lh=null}var lb=$('calhint');if(lb){lb.style.display='none';if(lh!=null){lb.style.display='';lb.textContent='タップが'+(lh>0?'おそめ':'はやめ')+'にずれ続けています(3曲連続・約'+Math.abs(lh)+'ms)。無線イヤホンなら、ズレを測ると合います(約21秒)';lb.onclick=function(){calRet='select';$('calbtn').onclick()}}}
+  var lh=lagHint();try{var hs=JSON.parse(localStorage.getItem('ameda_lagh')||'[]');if((S.devW||[]).length>=20){hs.push(lh==null?0:lh);hs=hs.slice(-3);localStorage.setItem('ameda_lagh',JSON.stringify(hs))}lh=(hs.length>=3&&hs.every(function(v){return v&&v*hs[0]>0}))?Math.round(hs.reduce(function(a,b){return a+b},0)/3):null}catch(e){lh=null}var lb=$('calhint');if(lb){lb.style.display='none';if(lh!=null){lb.style.display='';lb.textContent='タップが'+(lh>0?'おそめ':'はやめ')+'にずれ続けています(3曲連続・約'+Math.abs(lh)+'ms)。無線イヤホンなら、ズレを測ると合います';lb.onclick=function(){calRet='select';$('calbtn').onclick()}}}
   show('result');S.mode='result';resBgm();
 }
 
