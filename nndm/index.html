@@ -1807,7 +1807,7 @@ var S={mode:'title',press:{},ripples:[],fx:[],combo:0,maxCombo:0,cnt:[0,0,0],mis
 function CL(){return (SET.cal?0:(AC.outputLatency||AC.baseLatency||OUTLAT||0))+SET.off/1000}
 function now(){return AC?AC.currentTime-CL():0}
 var SCREENS=['title','select','settings','bk','calib','pause','result','loading','analyze','tune'];
-function show(id){if(id!=='select'){var dsh=document.getElementById('dsheet');if(dsh)dsh.classList.add('hide')}SCREENS.forEach(function(s){$(s).classList.toggle('hide',s!==id)});$('pbtn').classList.add('hide');var mb=$('mybar');if(mb)mb.classList.toggle('hide',id!=='select');var bk=$('back');if(bk)bk.style.display=''}
+function show(id){if(id!=='select'){var dsh=document.getElementById('dsheet');if(dsh)dsh.classList.add('hide')}SCREENS.forEach(function(s){$(s).classList.toggle('hide',s!==id)});$('pbtn').classList.add('hide');var mb=$('mybar');if(mb)mb.classList.toggle('hide',id!=='select');var bk=$('back');if(bk)bk.style.display=id==='title'?'':'none'}
 function hideAll(){SCREENS.forEach(function(s){$(s).classList.add('hide')});var mb=$('mybar');if(mb)mb.classList.add('hide');var bk=$('back');if(bk)bk.style.display='none'}
 var starting=false;
 function loadFail(why){starting=false;S.mode='loading';show('loading');$('loadmsg').innerHTML='読み込めませんでした<br><span style="letter-spacing:.06em;opacity:.8">'+why+'</span>';$('loaderr').classList.remove('hide')}
