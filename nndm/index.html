@@ -76,7 +76,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 .bar{width:100%;height:2px;background:rgba(190,215,255,.2);margin:6px 0 2px}.bar i{display:block;height:100%;width:0;background:#ffd9a8;box-shadow:0 0 8px #ffd9a8;transition:width .2s}
 .card{cursor:pointer;color:var(--ink)}
 .card .x{position:absolute;right:2px;top:2px;min-height:28px;padding:0 8px;font:500 9px var(--sans);letter-spacing:.14em;text-indent:0;background:transparent;border:0;color:var(--mute)}
-#mysong{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;max-width:400px;min-height:74px;padding:14px 20px;border-radius:6px;background:linear-gradient(135deg,rgba(88,216,255,.2),rgba(255,79,160,.18));border:1px solid rgba(190,230,255,.5);color:#fff;text-indent:0;letter-spacing:.06em;box-shadow:0 0 28px rgba(88,216,255,.18)}#mysong b{font:400 24px/1.1 var(--serif);letter-spacing:.2em;text-indent:.2em}#mysong span{font:400 11.5px var(--sans);letter-spacing:.1em;color:#cfe3ff}#mynote{max-width:340px;text-align:center;line-height:1.7;margin-top:-8px}
+#mysong{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;max-width:400px;min-height:74px;padding:14px 20px;border-radius:6px;background:linear-gradient(135deg,rgba(88,216,255,.2),rgba(255,79,160,.18));border:1px solid rgba(190,230,255,.5);color:#fff;text-indent:0;letter-spacing:.06em;box-shadow:0 0 28px rgba(88,216,255,.18)}#mysong b{font:400 22px/1.2 var(--serif);letter-spacing:.08em;text-indent:.08em;white-space:nowrap}#mysong span{font:400 11px var(--sans);letter-spacing:.04em;color:#cfe3ff}#mynote{max-width:340px;text-align:center;line-height:1.7;margin-top:-8px}
 #tunebtns{display:flex;flex-direction:column;gap:12px;width:100%}
 .note{font-size:11px;color:var(--mute);line-height:1.7;text-align:center;letter-spacing:.04em}
 #logo{filter:drop-shadow(0 0 22px rgba(3,4,16,.95)) drop-shadow(0 0 10px rgba(3,4,16,.9));width:min(86vw,380px);height:auto;display:block;margin:0 auto}#title h1{font-size:0;letter-spacing:0}.chip{min-height:30px;min-width:64px;padding:4px 8px;font-size:12px;letter-spacing:0;text-indent:0;justify-content:center;text-align:center}#tadv .set{white-space:nowrap}#cands{justify-content:flex-end;flex-wrap:nowrap}#ttap{letter-spacing:.1em;text-indent:.1em}.chip.on{background:#fff;color:#0a0e24}#select #list{background:rgba(5,8,24,.55);border-radius:8px;padding:2px 14px}#select #selback{margin-top:auto}#mynote{text-shadow:0 0 8px #040616,0 0 3px #040616}
@@ -136,7 +136,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 <div class="ov hide" id="select">
   <h2>Select</h2>
   <button class="ghost" id="calbanner" style="display:none;min-height:40px;font-size:12px;letter-spacing:.02em;text-indent:0;text-transform:none;white-space:nowrap">無線イヤホンなら、先にズレを測る(約21秒)</button>
-  <button id="mysong"><b>自分の曲を追加</b><span>好きな曲で遊ぶ(mp3・m4a・mmf・複数選択OK)</span></button>
+  <button id="mysong"><b>曲ファイルを読み込む</b><span>好きな曲で遊ぶ(mp3・m4a・mmf・複数選択OK)</span></button>
   <p class="sub" id="mynote">解析はこの端末の中だけで行い、音声は外へ送りません。個人で楽しむ範囲でお使いください。</p>
   <input type="file" id="pick" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.mmf" hidden>
   <div class="seg" id="srcseg"></div>
@@ -165,7 +165,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
     <div class="sh">音と振動</div>
     <div class="set">PERFECTの「カチッ」<div class="seg" id="snapseg"></div></div>
     <div class="set col">叩いた音(同梱曲)<div class="seg full" id="hitseg"></div></div>
-    <div class="set col">叩いた音(自分の曲)<div class="seg full" id="hituseg"></div></div>
+    <div class="set col">叩いた音(読み込んだ曲)<div class="seg full" id="hituseg"></div></div>
     <div class="set col">叩いた音の種類<div class="seg full" id="hittseg"></div></div>
     <div class="set">振動<div class="seg" id="vibseg"></div></div>
     <div class="sh">バックアップ</div>
@@ -1848,7 +1848,7 @@ function rankOf(p){return p>=2000?'SSS':p>=1000?'SS':p>=95?'S':p>=85?'A':p>=70?'
 function buildSelect(){
   var cb=$('calbanner');cb.style.display='none';
   var list=$('list');list.innerHTML='';
-  var sg=$('srcseg');sg.innerHTML='';[['all','すべて'],['bundled','同梱曲'],['mine','自分の曲']].forEach(function(p){var bt=document.createElement('button');bt.textContent=p[1];if((SET.src||'all')===p[0])bt.className='on';bt.onclick=function(){SET.src=p[0];saveSet();buildSelect();fitTitles()};sg.appendChild(bt)});
+  var sg=$('srcseg');sg.innerHTML='';[['all','すべて'],['bundled','同梱曲'],['mine','読み込んだ曲']].forEach(function(p){var bt=document.createElement('button');bt.textContent=p[1];if((SET.src||'all')===p[0])bt.className='on';bt.onclick=function(){SET.src=p[0];saveSet();buildSelect();fitTitles()};sg.appendChild(bt)});
   var shown=SONGS.filter(function(s){var m=SET.src||'all';return m==='all'||(m==='mine'?!!s.user:!s.user)});
   if(!shown.length){var em=document.createElement('p');em.className='sub';em.style.padding='18px 0';em.textContent=(SET.src==='mine')?'まだありません。上の「My Song」から曲を追加できます。':'曲がありません。';list.appendChild(em)}
   shown.forEach(function(s,i){
@@ -1863,7 +1863,7 @@ function buildSelect(){
   fitTitles();
 }
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){try{if(S.mode==='select')fitTitles()}catch(e){}});
-function preloadFonts(){try{if(!document.fonts||!document.fonts.load)return;var tx=(document.body.textContent||'').replace(/\s+/g,'').slice(0,1500)+'自分の曲を追加ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';try{SONGS.forEach(function(s){tx+=s.title+s.sub})}catch(e){}
+function preloadFonts(){try{if(!document.fonts||!document.fonts.load)return;var tx=(document.body.textContent||'').replace(/\s+/g,'').slice(0,1500)+'曲ファイルを読み込むABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';try{SONGS.forEach(function(s){tx+=s.title+s.sub})}catch(e){}
 ['400 13px "Michroma"','400 13px "Zen Kaku Gothic New"','500 13px "Zen Kaku Gothic New"','700 13px "Zen Kaku Gothic New"','400 13px "Cormorant Garamond"','600 13px "Cormorant Garamond"'].forEach(function(f){document.fonts.load(f,tx).catch(function(){})})}catch(e){}}
 preloadFonts();window.addEventListener('load',preloadFonts);
 function fitTitles(){}
