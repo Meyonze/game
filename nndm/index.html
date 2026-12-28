@@ -76,7 +76,8 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 .bar{width:100%;height:2px;background:rgba(190,215,255,.2);margin:6px 0 2px}.bar i{display:block;height:100%;width:0;background:#ffd9a8;box-shadow:0 0 8px #ffd9a8;transition:width .2s}
 .card{cursor:pointer;color:var(--ink)}
 .card .x{position:absolute;right:2px;top:2px;min-height:28px;padding:0 8px;font:500 9px var(--sans);letter-spacing:.14em;text-indent:0;background:transparent;border:0;color:var(--mute)}
-#mysong{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;max-width:400px;min-height:74px;padding:14px 20px;border-radius:6px;background:linear-gradient(135deg,rgba(88,216,255,.2),rgba(255,79,160,.18));border:1px solid rgba(190,230,255,.5);color:#fff;text-indent:0;letter-spacing:.06em;box-shadow:0 0 28px rgba(88,216,255,.18)}#mysong b{font:400 22px/1.2 var(--serif);letter-spacing:.08em;text-indent:.08em;white-space:nowrap}#mysong span{font:400 11px var(--sans);letter-spacing:.04em;color:#cfe3ff}#mynote{max-width:340px;text-align:center;line-height:1.7;margin-top:-8px}
+#mybar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;justify-content:center;padding:8px 14px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(3,5,16,.94) 60%,rgba(3,5,16,0));pointer-events:none}#mybar.hide{display:none}
+#mysong{pointer-events:auto;display:flex;flex-direction:row;align-items:baseline;justify-content:center;gap:10px;width:100%;max-width:400px;min-height:40px;height:40px;padding:0 16px;border-radius:20px;background:rgba(88,216,255,.07);border:1px solid rgba(190,230,255,.22);color:#cfe3ff;text-indent:0;letter-spacing:.04em;text-transform:none;box-shadow:none;align-items:center}#mysong b{font:500 13px var(--sans);letter-spacing:.06em;white-space:nowrap;color:#dcecff}#mysong span{font:400 10.5px var(--sans);letter-spacing:.04em;color:rgba(190,210,240,.6)}#mynote{max-width:340px;text-align:center;line-height:1.7;margin-top:-8px}
 #tunebtns{display:flex;flex-direction:column;gap:12px;width:100%}
 .note{font-size:11px;color:var(--mute);line-height:1.7;text-align:center;letter-spacing:.04em}
 #logo{filter:drop-shadow(0 0 22px rgba(3,4,16,.95)) drop-shadow(0 0 10px rgba(3,4,16,.9));width:min(86vw,380px);height:auto;display:block;margin:0 auto}#title h1{font-size:0;letter-spacing:0}.chip{min-height:30px;min-width:64px;padding:4px 8px;font-size:12px;letter-spacing:0;text-indent:0;justify-content:center;text-align:center}#tadv .set{white-space:nowrap}#cands{justify-content:flex-end;flex-wrap:nowrap}#ttap{letter-spacing:.1em;text-indent:.1em}.chip.on{background:#fff;color:#0a0e24}#select #list{background:rgba(5,8,24,.55);border-radius:8px;padding:2px 14px}#select #selback{margin-top:auto}#mynote{text-shadow:0 0 8px #040616,0 0 3px #040616}
@@ -95,7 +96,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 
 .ov{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
-#select>*{flex-shrink:0}#select{scrollbar-width:none}#select::-webkit-scrollbar{display:none}#select>:first-child{margin-top:0}#select>:last-child{margin-bottom:0}
+#select{padding-bottom:calc(72px + env(safe-area-inset-bottom))}#select>*{flex-shrink:0}#select{scrollbar-width:none}#select::-webkit-scrollbar{display:none}#select>:first-child{margin-top:0}#select>:last-child{margin-bottom:0}
 #settings .panel{margin:auto 0}
 #setback{position:sticky;bottom:6px;z-index:5;background:#e9f4ff;color:#07102a;box-shadow:0 0 18px rgba(0,0,0,.6),0 0 14px rgba(88,216,255,.35)}
 
@@ -136,13 +137,13 @@ button.ghost:active{background:rgba(255,255,255,.1)}
 <div class="ov hide" id="select">
   <h2>Select</h2>
   <button class="ghost" id="calbanner" style="display:none;min-height:40px;font-size:12px;letter-spacing:.02em;text-indent:0;text-transform:none;white-space:nowrap">無線イヤホンなら、先にズレを測る(約21秒)</button>
-  <button id="mysong"><b>曲ファイルを読み込む</b><span>好きな曲で遊ぶ(mp3・m4a・mmf・複数選択OK)</span></button>
-  <p class="sub" id="mynote">解析はこの端末の中だけで行い、音声は外へ送りません。個人で楽しむ範囲でお使いください。</p>
   <input type="file" id="pick" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.flac,.opus,.mmf" hidden>
   <div class="seg" id="srcseg"></div>
   <div id="list"></div>
+  <p class="sub" id="mynote">解析はこの端末の中だけで行い、音声は外へ送りません。個人で楽しむ範囲でお使いください。</p>
   <button class="ghost" id="selback">Back</button>
 </div>
+<div id="mybar" class="hide"><button id="mysong"><b>＋ 曲ファイルを読み込む</b><span id="mysub">mp3・m4a・mmf</span></button></div>
 <div id="dsheet" class="hide"><div class="dsb">
     <button id="dclose" aria-label="close">×</button>
     <img id="dcover" alt="" style="display:none"><div id="dtitle"></div><div id="dsub"></div>
@@ -1792,8 +1793,8 @@ var S={mode:'title',press:{},ripples:[],fx:[],combo:0,maxCombo:0,cnt:[0,0,0],mis
 function CL(){return (SET.cal?0:(AC.outputLatency||AC.baseLatency||OUTLAT||0))+SET.off/1000}
 function now(){return AC?AC.currentTime-CL():0}
 var SCREENS=['title','select','settings','bk','calib','pause','result','loading','analyze','tune'];
-function show(id){if(id!=='select'){var dsh=document.getElementById('dsheet');if(dsh)dsh.classList.add('hide')}SCREENS.forEach(function(s){$(s).classList.toggle('hide',s!==id)});$('pbtn').classList.add('hide');var bk=$('back');if(bk)bk.style.display=''}
-function hideAll(){SCREENS.forEach(function(s){$(s).classList.add('hide')});var bk=$('back');if(bk)bk.style.display='none'}
+function show(id){if(id!=='select'){var dsh=document.getElementById('dsheet');if(dsh)dsh.classList.add('hide')}SCREENS.forEach(function(s){$(s).classList.toggle('hide',s!==id)});$('pbtn').classList.add('hide');var mb=$('mybar');if(mb)mb.classList.toggle('hide',id!=='select');var bk=$('back');if(bk)bk.style.display=''}
+function hideAll(){SCREENS.forEach(function(s){$(s).classList.add('hide')});var mb=$('mybar');if(mb)mb.classList.add('hide');var bk=$('back');if(bk)bk.style.display='none'}
 var starting=false;
 function loadFail(why){starting=false;S.mode='loading';show('loading');$('loadmsg').innerHTML='読み込めませんでした<br><span style="letter-spacing:.06em;opacity:.8">'+why+'</span>';$('loaderr').classList.remove('hide')}
 $('loadretry').onclick=function(){startGame()};
@@ -1846,11 +1847,12 @@ function trimmable(s){return !!(s.imp&&s.imp.duration>112)}
 function bkey(s,d){return s.id+'_'+d+(trimmable(s)&&SET.len==='short'?'_S':'')}
 function rankOf(p){return p>=2000?'SSS':p>=1000?'SS':p>=95?'S':p>=85?'A':p>=70?'B':'C'}
 function buildSelect(){
+  try{var pn=(typeof BG!=='undefined'?BG.q.filter(function(it){return it.state==='wait'||it.state==='run'}).length:0);$('mysub').textContent=pn>0?'解析中…あと'+pn+'曲':'mp3・m4a・mmf'}catch(e){}
   var cb=$('calbanner');cb.style.display='none';
   var list=$('list');list.innerHTML='';
   var sg=$('srcseg');sg.innerHTML='';[['all','すべて'],['bundled','同梱曲'],['mine','読み込んだ曲']].forEach(function(p){var bt=document.createElement('button');bt.textContent=p[1];if((SET.src||'all')===p[0])bt.className='on';bt.onclick=function(){SET.src=p[0];saveSet();buildSelect();fitTitles()};sg.appendChild(bt)});
   var shown=SONGS.filter(function(s){var m=SET.src||'all';return m==='all'||(m==='mine'?!!s.user:!s.user)});
-  if(!shown.length){var em=document.createElement('p');em.className='sub';em.style.padding='18px 0';em.textContent=(SET.src==='mine')?'まだありません。上の「My Song」から曲を追加できます。':'曲がありません。';list.appendChild(em)}
+  if(!shown.length){var em=document.createElement('p');em.className='sub';em.style.padding='18px 0';em.textContent=(SET.src==='mine')?'まだありません。下の「曲ファイルを読み込む」から曲を追加できます。':'曲がありません。';list.appendChild(em)}
   shown.forEach(function(s,i){
     var b=document.createElement('div');b.className='card'+(s.user?' u':'');b.setAttribute('role','button');b.tabIndex=0;b.style.setProperty('--c',s.col);
     var best=null;for(var dd=0;dd<3;dd++){var bv=BESTS[bkey(s,dd)];if(bv!=null&&(best==null||bv>best))best=bv}var lv=lvHtml(songLvs(s)[2]);
