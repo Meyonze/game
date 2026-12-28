@@ -1069,9 +1069,9 @@ var FS_SCENE='#version 300 es\nprecision highp float;\nin vec2 vUv;out vec4 oC;\
 '  float ring=exp(-pow((e-1.)/(.055+.03*fl),2.));float fill=smoothstep(1.,0.,e)*(.04+.16*fl+.14*hd);\n'+
 '  float ring2=exp(-pow((e-1.38)/.05,2.))*(.10+.35*fl);\n'+
 '  float it=(.38+uBeat*.18)+1.5*fl+.9*hd;\n'+
-'  col+=uLc[l]*(ring*it+fill+ring2)*(1.-uMenu);\n'+
+'  col+=uLc[l]*(ring*it+fill+ring2)*(1.-uMenu)*(1.-.75*uFev);\n'+
 '  float beam=exp(-pow((p.x-cx)/(.05*uA),2.))*smoothstep(JY-.01,JY+.02,p.y)*max(0.,1.-(p.y-JY)*1.15);\n'+
-'  col+=uLc[l]*beam*(fl*.55+hd*.35);}\n'+
+'  col+=uLc[l]*beam*(fl*.55+hd*.35)*(1.-.75*uFev);}\n'+
 ' for(int s=1;s<3;s++){float X=float(s)/3.*uA;col+=vec3(.5,.7,1.)*exp(-pow((p.x-X)/.0011,2.))*.09*smoothstep(JY-.03,JY+.2,p.y)*(.6+uBeat);}\n'+
 ' return col;}\n'+
 'vec3 ground(vec2 p){\n'+
@@ -1083,7 +1083,7 @@ var FS_SCENE='#version 300 es\nprecision highp float;\nin vec2 vUv;out vec4 oC;\
 ' for(int i=0;i<8;i++){vec4 Rp=uRp[i];if(Rp.w<=0.)continue;vec2 dv=p-Rp.xy;vec2 e=vec2(dv.x,dv.y*3.6);float r=length(e);float age=Rp.z;float rad=age*.50;float wd=.011+age*.03;\n'+
 '  float ring=exp(-pow((r-rad)/wd,2.))*exp(-age*2.3)*Rp.w;float ring2=exp(-pow((r-rad*.6)/wd,2.))*exp(-age*3.0)*Rp.w*.7;\n'+
 '  vec2 dir=normalize(vec2(dv.x,dv.y*3.6)+1e-4);disp+=dir*vec2(1.,.28)*(ring+ring2)*.035;\n'+
-'  gcol+=uRc[i]*(ring*1.5+ring2*.9)+uRc[i]*exp(-r*r/(.004+age*.012))*exp(-age*6.)*Rp.w*2.2;}\n'+
+'  gcol+=(uRc[i]*(ring*1.5+ring2*.9)+uRc[i]*exp(-r*r/(.004+age*.012))*exp(-age*6.)*Rp.w*2.2)*(1.-.9*uFev);}\n'+
 ' float wet=smoothstep(.28,.60,fbm(g*.8+3.));\n'+
 ' float fr=mix(1.,.45,smoothstep(0.,.9,d));float Rf=(mix(.55,1.5,wet)*fr+.1)*(1.+.8*uE);\n'+
 ' vec3 refl=vec3(0.);float nt=float(uTaps);\n'+
@@ -1093,7 +1093,7 @@ var FS_SCENE='#version 300 es\nprecision highp float;\nin vec2 vUv;out vec4 oC;\
 '  refl+=textureLod(uCity,vec2(q.x/uA,q.y),.8+d*3.4+abs(k)*1.2).rgb;}\n'+
 ' refl/=nt;\n'+
 ' vec3 base=vec3(.010,.012,.026)+vec3(.04,.02,.05)*exp(-d*6.)*(.5+uE)+vec3(.015,.02,.04)*vnoise(g*14.)*(1.-wet);\n'+
-' vec3 col=base+refl*Rf*vec3(.95,.97,1.1)+gcol;col+=hazeC()*exp(-d*28.)*.5+vec3(.02,.05,.09)*exp(-d*9.)*(.3+uE);\n'+
+' vec3 col=base+refl*Rf*vec3(.95,.97,1.1)+gcol;col+=hazeC()*exp(-d*28.)*.5*(1.-.7*uFev)+vec3(.02,.05,.09)*exp(-d*9.)*(.3+uE);\n'+
 ' for(int k=0;k<4;k++){float fk=float(k);float yk=HY-.007-.0145*fk;float dirn=mod(fk,2.)==0.?1.:-1.;float u=p.x/uA*(5.+2.5*fk)+uT*(.05+.025*fk)*dirn+fk*3.;float cell=floor(u),fu=fract(u);\n'+
 '  float car=step(.55-.15*uE,hash11(cell+fk*13.));float dot_=exp(-pow((fu-.5)/(.07+.02*fk),2.))*exp(-pow((p.y-yk)/(.0022+.0006*fk),2.))*car;\n'+
 '  col+=(dirn>0.?vec3(1.,.9,.75):vec3(1.,.12,.08))*dot_*(.7+1.2*uE)*(1.-uPlain);}\n'+
@@ -1103,7 +1103,7 @@ var FS_SCENE='#version 300 es\nprecision highp float;\nin vec2 vUv;out vec4 oC;\
 ' float rainv=0.;for(int i=0;i<2;i++){float fi=float(i);float cols=(i==0?34.:62.);float x=p.x*cols/uA*.5+p.y*cols*.05;float id=floor(x),fx=fract(x);float h=hash11(id+fi*50.);float y=p.y*(2.2+fi)+uT*(1.1+.9*fi)*(.7+h*.6)+h*10.;float f=fract(y);\n'+
 '  float pr=step(.62-.1*fi,hash11(id*7.+floor(y)+fi));float sx=smoothstep(.40,.5,fx)*smoothstep(.60,.5,fx);float sy=smoothstep(.45,1.,f)*(1.-smoothstep(.97,1.,f));rainv+=sx*sy*pr*(.10-.04*fi);}\n'+
 ' col+=vec3(.55,.7,1.)*rainv*(.8+.4*uE)*(1.-uPlain);\n'+
-' col*=1.-uFev*.42*(1.-smoothstep(.02,HY+.05,p.y));col+=uHaze*uFev*.30*smoothstep(HY-.04,.95,p.y);\n'+
+' col*=1.-uFev*.62*(1.-smoothstep(.02,HY+.05,p.y));col+=uHaze*uFev*.10*smoothstep(HY-.04,.95,p.y);\n'+
 ' col*=1.-.5*uPlain;col=laneUI(col,p);\n'+
 ' col*=1.+uDrop*.16;\n'+
 ' oC=vec4(col,1.);}\n';
@@ -1259,7 +1259,7 @@ R.draw=function(st){
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,pw,ph);
   p=P.final;gl.useProgram(p.p);u=p.u;bindTex(u.uS,F.sc,0);bindTex(u.uB1,F.b2,1);bindTex(u.uB2,F.c2,2);
-  gl.uniform1f(u.uT,st.t);gl.uniform1f(u.uBl,lv.bloom?(.5+.38*st.e+st.drop*.22)*(1-.5*(st.fev||0)):0);gl.uniform1f(u.uBeat,st.beat);gl.uniform1f(u.uDrop,st.drop);gl.uniform1f(u.uGrain,lvl>=2?.03:.0);gl.uniform2f(u.uRes,pw,ph);
+  gl.uniform1f(u.uT,st.t);gl.uniform1f(u.uBl,lv.bloom?(.5+.38*st.e+st.drop*.22)*(1-.8*(st.fev||0)):0);gl.uniform1f(u.uBeat,st.beat);gl.uniform1f(u.uDrop,st.drop);gl.uniform1f(u.uGrain,lvl>=2?.03:.0);gl.uniform2f(u.uRes,pw,ph);
   full();
 };
 R.lane=LC;
@@ -1570,7 +1570,7 @@ var MMFSong=(function(){
     var secEnd=Math.max(s.scoreEnd,s.notes.length?s.notes[s.notes.length-1].end:0)+2.5;
     var pcm=await s.renderAsync(secEnd+1,opt.progress),dur=Math.min(pcm.L.length/pcm.rate,secEnd);
     var wav=toWav(pcm,dur),out={name:name,bytes:wav,res:null,duration:dur,noteCount:s.notes.length,rate:s.rate,latency:s.latency};
-    if(s.notes.length<40||!global_NoteSong())return out;
+    if(!global_NoteSong()||s.notes.length<(secEnd-2.5>=10?6:40))return out;
     var notes=s.notes.map(function(n){return {t:n.t,e:Math.max(n.end,n.t+0.05),key:n.note,vel:n.vel,ch:n.drum?9:(n.ch===9?8:n.ch),tr:0,prog:0,drum:n.drum}});
     var tp=M.estimateTempo(notes),beat=60/tp.bpm,div=480;
     /* 位相の微調整: 拍の近く(±40ms)にある音符のずれの中央値に合わせる */
@@ -1636,9 +1636,10 @@ var LCOL=['#5b80ff','#38e0ff','#ff4fa0'],LRGB=GLR.lane;
 var ENERGY=[.12,.16,.24,.36, .38,.40,.42,.44,.46,.48,.50,.55, .55,.58,.62,.66,.72,.78,.88,.95, 1,1,1,1,1,1,1,1, .22,.2,.2,.3, 1,1,1,1,1,1,1,1, .5,.34,.22,.1,.05];
 
 /* ===== 音 ===== */
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
 var AC=null,master=null,liveBus=null,OUTLAT=0,BUFS=null,LAY=null,SRCS=[];
 function initAudio(){
-  if(AC){if(AC.state==='suspended')AC.resume();return}
+  if(AC){if(AC.state!=='running')try{AC.resume()}catch(e){}return}
   var C=window.AudioContext||window.webkitAudioContext;AC=new C({latencyHint:'interactive'});
   var comp=AC.createDynamicsCompressor();comp.threshold.value=-10;comp.ratio.value=2.5;comp.attack.value=0.006;comp.release.value=0.18;comp.knee.value=8;
   master=AC.createGain();master.gain.value=0.92;master.connect(comp);comp.connect(AC.destination);
@@ -1871,7 +1872,7 @@ function startGame(){
   if(starting)return;starting=true;
   try{
     stopMusic();initAudio();S.mode='loading';show('loading');$('loadmsg').textContent='LOADING';$('loaderr').classList.add('hide');
-    if(AC.state==='suspended'){try{AC.resume()}catch(e){}}
+    if(AC.state!=='running'){try{AC.resume()}catch(e){}}
   }catch(e){return loadFail('音の準備に失敗: '+(e&&e.message||e))}
   withTimeout(SONG.imp?loadImp(SONG.imp):loadMusic(),(SONG.imp&&SONG.imp.ext)||(!SONG.imp&&!AUDIO_DATA)||SONG.id==='__cal'?90000:25000,'時間切れ(音源の読み込み)').then(function(){return waitStable(1500)}).then(function(){
     var t0=AC.currentTime+0.6;
@@ -1901,8 +1902,8 @@ function pauseGame(){showPoff();
 function resumeGame(){if(!S.paused)return;S.paused=false;hideAll();$('pbtn').classList.remove('hide');AC.resume()}
 $('pbtn').addEventListener('pointerdown',function(e){e.stopPropagation();pauseGame()});
 $('resume').onclick=resumeGame;
-$('restart').onclick=function(){if(AC&&AC.state==='suspended')AC.resume();startGame()};
-$('quit').onclick=function(){if(AC&&AC.state==='suspended')AC.resume();toSelect()};
+$('restart').onclick=function(){if(AC&&AC.state!=='running')AC.resume();startGame()};
+$('quit').onclick=function(){if(AC&&AC.state!=='running')AC.resume();toSelect()};
 document.addEventListener('visibilitychange',function(){if(document.hidden&&S.mode==='play')pauseGame()});
 
 /* ===== 画面: タイトル・選曲・設定 ===== */
@@ -2244,6 +2245,8 @@ dbTx('readonly',function(st){return st.getAll()}).then(function(recs){(recs||[])
 var AN={tok:0},TU=null;
 function setProg(v,msg){$('anbar').style.width=Math.round(v*100)+'%';if(msg)$('anmsg').textContent=msg}
 function anFail(msg){$('anmsg').textContent='';$('anerr').textContent=msg;$('ancancel').textContent='Back';AN.failed=true}
+/* iPhone/iPad: acceptに.mmfを足してもファイルが灰色で選べないことがあるため、絞り込みを外す(選んだ後に中身で判定する)。Androidは今のまま */
+(function(){var ua=navigator.userAgent||'';if(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))$('pick').removeAttribute('accept')})();
 $('mysong').onclick=function(){initAudio();$('pick').click()};
 $('pick').onchange=function(){var fs=Array.prototype.slice.call(this.files||[]);this.value='';if(fs.length>=1)bgEnqueue(fs)};
 /* ---- まとめて読み込み: タップした曲を最優先、残りは裏で順に解析 ---- */
@@ -2276,8 +2279,9 @@ function bgEnqueueRedo(rec){if(BG.q.some(function(it){return it.rec&&it.rec.id==
 function isMmfName(n){return /\.mmf$/i.test(n)}
 async function bgEnqueue(files){
   files=files.slice(0,60);var added=0;
-  for(var i=0;i<files.length;i++){var f=files[i];if(f.size>150e6||f.size<2000)continue;
+  for(var i=0;i<files.length;i++){var f=files[i];
     var id='b'+Date.now().toString(36)+i,it={id:id,name:f.name,file:f,state:'wait'};BG.q.push(it);
+    if(f.size>150e6||f.size<1){it.state='err';SONGS.push({id:'u_'+id,title:nameOf(f.name),sub:f.size<1?'空のファイルです':'大きすぎます(150MBまで)',lv:0,col:'#c9a8ff',user:true,pending:true,it:it});added++;continue}
     SONGS.push({id:'u_'+id,title:nameOf(f.name),sub:'待機中',lv:0,col:'#c9a8ff',user:true,pending:true,it:it});added++}
   toSelect();bgKick()}
 function bgSetSub(it,t){setTimeout(bgBarText,0);for(var i=0;i<SONGS.length;i++)if(SONGS[i].it===it){SONGS[i].sub=t;break}if(S.mode==='select')buildSelect()}
@@ -2293,7 +2297,7 @@ function bgKick(){clearTimeout(BG.timer);if(BG.busy)return;
     function(err){BG.busy=false;
       if(BG.abort){next.state='wait';bgSetSub(next,'待機中')}
       else if(next.redo){BG.q.splice(BG.q.indexOf(next),1)}
-      else{next.state='err';bgSetSub(next,'読み込めませんでした')}
+      else{next.state='err';var em=err&&err.message;bgSetSub(next,em==='short'?'短すぎます(20秒以上の曲を選んでください)':em==='long'?'長すぎます(12分以内の曲を選んでください)':'読み込めませんでした(未対応の形式かDRM付きかもしれません)')}
       BG.timer=setTimeout(bgKick,1500)})}
 async function bgRedo(it){
   var chk=function(){if(BG.abort)throw new Error('abort')},rec=it.rec,old=rec.res;
@@ -2314,7 +2318,7 @@ async function bgRun(it){
     msrc=bytes;bytes=mo.bytes;if(mo.res){res=mo.res;res.mmf=true;bgProg(it,0.64);var xb=await decodeMono(bytes.slice(0));chk();await fillMmfGaps(res,xb,function(v){chk();if(v!=null)bgProg(it,0.66+0.34*v)});chk()}}
   if(!res){
     bgProg(it,0.03);var x=await decodeMono(bytes.slice(0));chk();bgProg(it,0.1);
-    var dur=x.length/Analyzer.SR;if(dur<20||dur>12*60)throw new Error('len');
+    var dur=x.length/Analyzer.SR;if(dur<20)throw new Error('short');if(dur>12*60)throw new Error('long');
     var r=await Analyzer.run(x,{},function(v){chk();if(v!=null)bgProg(it,0.1+0.9*v)},null);chk();res=r.res;
     try{res.noJoin=false;var pl=planShort({duration:res.duration,barT:res.barT,segments:res.segments,bpm:res.bpm});
       if(res.duration>112&&pl&&pl.length>1){var j=Analyzer.joinScore(r.F,res.barT[pl[0][1]],res.barT[pl[1][0]],res.bar);if(j.cos<0.4||j.dLevel>0.45)res.noJoin=true}}catch(e){}
