@@ -34,14 +34,14 @@
 .finale-overlay{position:absolute;inset:0;z-index:6;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding:0 8px 12%;text-align:center}.finale-caption{color:#fff0cb;text-shadow:0 2px 8px #000,0 0 32px #ffd37b66}.finale-caption small{display:block;font-size:10px;letter-spacing:4px;color:#e8c68d;margin-bottom:10px}.finale-caption strong{display:block;font-size:clamp(19px,6vw,28px);font-weight:900;letter-spacing:2px}.victory-finale .hud,.victory-finale .stagebar,.victory-finale .bottom-panel{opacity:.25;transition:opacity .4s}.victory-finale #help{visibility:hidden}.victory-finale #boss-health{visibility:hidden}.victory-finale canvas{border-color:#ba955b;box-shadow:0 0 50px #eabf5422}
 
 .result-build-label{font-size:10px;color:#93a8bf;letter-spacing:2px;margin-bottom:10px}.result-history{text-align:left;border:1px solid #35475c;border-radius:10px;background:#111d2d;margin:0 0 22px;overflow:hidden}.result-history summary{padding:14px;font-size:13px;font-weight:800;cursor:pointer;color:#e8f3e8}.result-history summary>span{float:right;font-size:11px;color:var(--lime)}.history-entries{max-height:290px;overflow-y:auto;overscroll-behavior:contain;padding:0 14px 12px;scrollbar-width:thin;scrollbar-color:#4c604f transparent}.history-sector h4,.history-inherited h4{font-size:12px;color:var(--lime);margin:15px 0 7px;letter-spacing:1px}.history-sector:first-child h4{margin-top:0}.history-sector h4>span{font-size:10px;color:#99adc0;font-weight:500;letter-spacing:0;margin-left:6px}.history-sector ol{list-style:none;padding:0;margin:0}.history-sector li{display:flex;align-items:center;gap:10px;border-left:1px solid #4d6652;margin-left:9px;padding:10px 0 10px 12px;border-bottom:1px solid #243346}.history-icon{color:var(--card);font-size:21px;width:24px;text-align:center;flex-shrink:0}.history-sector li>div{flex:1;min-width:0}.history-sector li b{display:block;font-size:12px;color:#e4ecf4}.history-sector li div>span{display:block;font-size:10px;margin-top:4px;color:var(--card)}.history-sector li small{font-size:9px;color:#8d9fb3;line-height:1.7;text-align:right;white-space:nowrap}.history-inherited{border-bottom:1px solid #35475c;padding-bottom:14px;margin-bottom:12px}.history-inherited p,.history-empty{font-size:11px;color:#a6b8cb;line-height:1.8}.history-inherited>div{display:flex;flex-wrap:wrap;gap:6px}.history-inherited>div span{font-size:10px;border:1px solid #35475c;padding:5px;border-radius:4px;color:#b9c9d8}
-.back{visibility:hidden;pointer-events:none}#game:has(#start-screen:not([hidden])) .back{visibility:visible;pointer-events:auto}
+.back{visibility:hidden;pointer-events:none}#game:not(:has(.modal-screen:not([hidden]))) .back{visibility:visible;pointer-events:auto}#game.victory-finale .back{visibility:hidden;pointer-events:none}
 
 </style>
 </head>
 <body>
 <main id="game">
   <header class="topbar">
-    <a class="back" href="./index.html" aria-label="ゲーム一覧">‹</a>
+    <a class="back" id="back-link" href="./index.html" aria-label="ゲーム一覧">‹</a>
     <div class="wordmark">TURN<span>BURST</span><i>01</i></div>
     <button id="audio-settings" class="icon-button" aria-label="BGM・サウンド設定" aria-controls="sound-screen" aria-expanded="false">♪</button>
     <button id="help" class="icon-button" aria-label="遊び方と装備を見る">?</button>
@@ -1743,6 +1743,21 @@
     saveRun();sound.start();updateHUD();updateHint();resize();
     if(game.phase==='won')showResult();else if(game.phase==='upgrade')showUpgrade();else if(game.phase==='rest')showRest();else banner(`RESUME / ${game.stage.name}`);
   });
+  // 「‹」：タイトルではメニューへ（リンクのまま）。プレイ中は確認のうえ、記録を保存してタイトルへ戻る。
+  function backToTitle(){
+    if(animation){setTimeout(backToTitle,60);return;}
+    if(['upgrade-screen','result-screen','help-screen','rest-screen','sound-screen'].some(id=>!$(id).hidden)||victoryScene)return;
+    saveRun();sound.stop();started=false;selection=null;pointer=null;upgradePress=null;helpOpen=false;
+    try{savedRun=Game.restore(JSON.parse(localStorage.getItem('turn-burst-run-v2')||'null'));}catch{savedRun=null;}
+    if(savedRun){$('continue').hidden=false;$('start').classList.add('secondary-button');$('start').innerHTML='最初から出撃 <span>↗</span>';}
+    $('start-screen').hidden=false;updateHint();
+  }
+  $('back-link').addEventListener('click',e=>{
+    if(!$('start-screen').hidden)return;
+    e.preventDefault();
+    if(!started||game.phase!=='play')return;
+    mzBack.ask({note:'途中の記録は保存されます。タイトルの「続きから出撃」で再開できます。',leave:backToTitle});
+  });
   function openHelp(){
     if(animation||soundOpen)return;helpOpen=true;selection=null;pointer=null;$('help-screen').hidden=false;
     $('equipment-help').innerHTML='<div class="eyebrow accent" style="margin-top:20px">現在の装備</div><div class="equipment-row" style="--card:#7eeaff"><span>↟ 貫通射撃 ＋ ◎ 衝撃波</span><p>進んだ方向に射程4・2ダメージの貫通弾。自分と周囲8マスに1ダメージ。</p></div>'+UPGRADES.filter(u=>game.weapons[u.id]).map(u=>`<div class="equipment-row" style="--card:${u.color}"><span>${u.icon} ${u.name} LV.${game.weapons[u.id]}</span><p>${u.desc[game.weapons[u.id]-1]}</p></div>`).join('');
@@ -1768,5 +1783,30 @@
 
 </script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "39b5f50d646446b98f74efc6748d7e3a"}'></script><!-- End Cloudflare Web Analytics -->
+<style id="mzBackCss">
+#mzPlayBack{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));width:44px;height:44px;display:none;place-items:center;padding:0 0 3px;font:26px/1 sans-serif;color:rgba(255,255,255,.55);background:none;border:0;z-index:2147482000;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#mzPlayBack.on{display:grid}#mzPlayBack:active{color:#fff}#mzPlayBack.light{color:rgba(80,60,40,.6)}
+#mzLeave{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.62);font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif}
+#mzLeave div{width:100%;max-width:300px;padding:22px 20px 14px;border-radius:14px;background:#181c26;color:#eef3f9;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#mzLeave b{display:block;font-size:16px;margin-bottom:8px}#mzLeave p{margin:0 0 16px;font-size:12px;line-height:1.7;color:#aab6c8}
+#mzLeave button{display:block;width:100%;min-height:44px;border:0;border-radius:9px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+#mzLeave .stay{background:#eef3f9;color:#10151c}#mzLeave .go{margin-top:6px;background:none;color:#8fa3bd;font-size:12px;font-weight:500}
+</style>
+<script id="mzBackJs">
+(function(){
+var b=document.createElement('button');b.id='mzPlayBack';b.type='button';b.setAttribute('aria-label','タイトルへ戻る');b.textContent='\u2039';document.body.appendChild(b);
+window.mzBack={
+ show:function(on){b.classList.toggle('on',!!on)},
+ light:function(){b.classList.add('light')},
+ onTap:function(fn){b.onclick=fn},
+ ask:function(o){var old=document.getElementById('mzLeave');if(old)old.remove();var d=document.createElement('div');d.id='mzLeave';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<div><b>タイトルへ戻りますか？</b><p></p><button type="button" class="stay">プレイに戻る</button><button type="button" class="go">タイトルへ戻る</button></div>';
+  d.querySelector('p').textContent=o.note||'';
+  d.querySelector('.stay').onclick=function(){d.remove();if(o.stay)o.stay()};
+  d.querySelector('.go').onclick=function(){d.remove();if(o.leave)o.leave()};
+  document.body.appendChild(d)}
+};
+})();
+</script>
 </body>
 </html>

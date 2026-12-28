@@ -11,7 +11,7 @@
 <body>
 <main id="game">
   <header class="topbar">
-    <a class="back" href="./index.html" aria-label="ゲーム一覧">‹</a>
+    <a class="back" id="back-link" href="./index.html" aria-label="ゲーム一覧">‹</a>
     <div class="wordmark">TURN<span>BURST</span><i>01</i></div>
     <button id="audio-settings" class="icon-button" aria-label="BGM・サウンド設定" aria-controls="sound-screen" aria-expanded="false">♪</button>
     <button id="help" class="icon-button" aria-label="遊び方と装備を見る">?</button>
@@ -124,5 +124,30 @@
 <script src="music.js"></script>
 <script src="app.js"></script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "39b5f50d646446b98f74efc6748d7e3a"}'></script><!-- End Cloudflare Web Analytics -->
+<style id="mzBackCss">
+#mzPlayBack{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));width:44px;height:44px;display:none;place-items:center;padding:0 0 3px;font:26px/1 sans-serif;color:rgba(255,255,255,.55);background:none;border:0;z-index:2147482000;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#mzPlayBack.on{display:grid}#mzPlayBack:active{color:#fff}#mzPlayBack.light{color:rgba(80,60,40,.6)}
+#mzLeave{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.62);font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif}
+#mzLeave div{width:100%;max-width:300px;padding:22px 20px 14px;border-radius:14px;background:#181c26;color:#eef3f9;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#mzLeave b{display:block;font-size:16px;margin-bottom:8px}#mzLeave p{margin:0 0 16px;font-size:12px;line-height:1.7;color:#aab6c8}
+#mzLeave button{display:block;width:100%;min-height:44px;border:0;border-radius:9px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+#mzLeave .stay{background:#eef3f9;color:#10151c}#mzLeave .go{margin-top:6px;background:none;color:#8fa3bd;font-size:12px;font-weight:500}
+</style>
+<script id="mzBackJs">
+(function(){
+var b=document.createElement('button');b.id='mzPlayBack';b.type='button';b.setAttribute('aria-label','タイトルへ戻る');b.textContent='\u2039';document.body.appendChild(b);
+window.mzBack={
+ show:function(on){b.classList.toggle('on',!!on)},
+ light:function(){b.classList.add('light')},
+ onTap:function(fn){b.onclick=fn},
+ ask:function(o){var old=document.getElementById('mzLeave');if(old)old.remove();var d=document.createElement('div');d.id='mzLeave';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<div><b>タイトルへ戻りますか？</b><p></p><button type="button" class="stay">プレイに戻る</button><button type="button" class="go">タイトルへ戻る</button></div>';
+  d.querySelector('p').textContent=o.note||'';
+  d.querySelector('.stay').onclick=function(){d.remove();if(o.stay)o.stay()};
+  d.querySelector('.go').onclick=function(){d.remove();if(o.leave)o.leave()};
+  document.body.appendChild(d)}
+};
+})();
+</script>
 </body>
 </html>
