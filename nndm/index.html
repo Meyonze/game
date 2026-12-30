@@ -203,6 +203,7 @@ button.ghost:active{background:rgba(255,255,255,.1)}
     <div class="set col">背景(タップで選ぶ)<button id="scauto" class="seg-like"></button><div id="scgrid"></div></div>
     <div class="sh">音と振動</div>
     <div class="set">PERFECTの「カチッ」<div class="seg" id="snapseg"></div></div>
+    <div class="set">読み込んだ曲の音量をそろえる<div class="seg" id="vnseg"></div></div>
     <div class="set col">叩いた音(収録曲)<div class="seg full" id="hitseg"></div></div>
     <div class="set col">叩いた音(読み込んだ曲)<div class="seg full" id="hituseg"></div></div>
     <div class="set col">叩いた音の種類<div class="seg full" id="hittseg"></div></div>
@@ -1621,8 +1622,8 @@ document.title=APP.name;
 (function(){var g=$('gtag');if(g)g.textContent=APP.tag})();
 
 /* ===== 保存データ ===== */
-var SET={off:0,speed:1,vib:true,scene:0,len:'short',hit:2,hitU:2,hitT:0,snap:1,src:'all',cal:0,auto:1,juice:1,v:2},BESTS={};
-try{var sv=JSON.parse(localStorage.getItem('ameda_set')||'null');if(sv){SET.off=sv.off|0;SET.speed=sv.speed==null?1:sv.speed;SET.vib=sv.vib!==false;SET.scene=sv.scene|0;SET.len=sv.len==='full'?'full':'short';if((sv.v|0)>=2){SET.hit=sv.hit==null?2:sv.hit|0;SET.hitU=sv.hitU==null?2:sv.hitU|0}SET.auto=sv.auto===0?0:1;SET.hitT=Math.max(0,Math.min(3,sv.hitT|0));SET.juice=sv.juice===0?0:1;SET.cal=sv.cal|0}}catch(e){}
+var SET={off:0,speed:1,vib:true,scene:0,len:'short',hit:2,hitU:2,hitT:0,snap:1,vn:1,src:'all',cal:0,auto:1,juice:1,v:2},BESTS={};
+try{var sv=JSON.parse(localStorage.getItem('ameda_set')||'null');if(sv){SET.off=sv.off|0;SET.speed=sv.speed==null?1:sv.speed;SET.vib=sv.vib!==false;SET.scene=sv.scene|0;SET.len=sv.len==='full'?'full':'short';if((sv.v|0)>=2){SET.hit=sv.hit==null?2:sv.hit|0;SET.hitU=sv.hitU==null?2:sv.hitU|0}SET.auto=sv.auto===0?0:1;SET.hitT=Math.max(0,Math.min(3,sv.hitT|0));SET.juice=sv.juice===0?0:1;SET.vn=sv.vn===0?0:1;SET.cal=sv.cal|0}}catch(e){}
 try{BESTS=JSON.parse(localStorage.getItem('ameda_bests2')||'{}')||{}}catch(e){BESTS={}}
 function saveSet(){try{localStorage.setItem('ameda_set',JSON.stringify(SET))}catch(e){}}
 function saveBest(){try{localStorage.setItem('ameda_bests2',JSON.stringify(BESTS))}catch(e){}}
@@ -1804,13 +1805,22 @@ function buildImp(t0){
   T.barT=barT;beatT.forEach(function(x){T.kicks.push(t0+x)});
   var prev='';o.segments.forEach(function(s){if(s.label==='chorus'&&prev!=='chorus'&&s.bar0>0&&barT[s.bar0]!==undefined)T.drops.push(t0+barT[s.bar0]);prev=s.label});
 }
+/* 読み込んだ曲の音が小さい時は、収録曲と同じくらい(平均 約-15dB)まで上げる。上げるだけで、下げはしない。 */
+function impGain(buf){
+  if(buf._ug!=null)return buf._ug;var n=buf.length,ch=buf.numberOfChannels,sr=buf.sampleRate,W=Math.floor(sr*.4),pk=0,pw=0,np=0,d=[],c,i,j,s;
+  for(c=0;c<ch;c++)d.push(buf.getChannelData(c));
+  for(i=0;i+W<=n;i+=W){var e=0;for(j=i;j<i+W;j+=2){s=0;for(c=0;c<ch;c++)s+=d[c][j];s/=ch;e+=s*s}e/=(W/2);if(e>1e-5){pw+=e;np++}}
+  for(c=0;c<ch;c++){var a=d[c];for(i=0;i<n;i+=3){var v=a[i]<0?-a[i]:a[i];if(v>pk)pk=v}}
+  var g=1;if(np>3&&pk>0){var db=10*Math.log10(pw/np),want=Math.pow(10,(-15-db)/20);g=Math.min(want,4,1.25/pk);if(g<1.15)g=1}
+  return buf._ug=g}
+function userGainNode(buf){if(!SONG||!SONG.user||SET.vn===0)return master;var g=impGain(buf);if(g<=1)return master;var n=AC.createGain();n.gain.value=g;n.connect(master);return n}
 function playImpAudio(o,t0){
-  var buf=IBUF[SONG.id],per=60/o.bpm,xf=Math.min(.12,per/2);
-  function mk(srcOff,when,dur,fi,fo,fadeOutLen){var s=AC.createBufferSource(),g=AC.createGain();s.buffer=buf;s.connect(g);g.connect(master);
+  var buf=IBUF[SONG.id],per=60/o.bpm,xf=Math.min(.12,per/2),dest=userGainNode(buf);
+  function mk(srcOff,when,dur,fi,fo,fadeOutLen){var s=AC.createBufferSource(),g=AC.createGain();s.buffer=buf;s.connect(g);g.connect(dest);
     if(fi>0){g.gain.setValueAtTime(0.0001,when);g.gain.linearRampToValueAtTime(1,when+fi)}else g.gain.setValueAtTime(1,when);
     if(fo){var e=when+dur;g.gain.setValueAtTime(1,e-fadeOutLen);g.gain.linearRampToValueAtTime(0.0001,e)}
     s.start(when,Math.max(0,srcOff),dur);SRCS.push(s)}
-  if(!o.pieces){var s=AC.createBufferSource();s.buffer=buf;s.connect(master);s.start(t0);SRCS.push(s);return}
+  if(!o.pieces){var s=AC.createBufferSource();s.buffer=buf;s.connect(dest);s.start(t0);SRCS.push(s);return}
   o.pieces.forEach(function(p,i){var len=p.b-p.a,first=i===0,lastp=i===o.pieces.length-1;
     var pre=first?0:xf,when=t0+p.off-pre,so=p.a-pre,dur=len+pre+(lastp?o.tail:0);
     mk(so,when,dur,first?.04:pre,true,lastp?Math.max(.3,o.tail):xf)})
@@ -2015,6 +2025,7 @@ function buildSettings(){var cr=$('credits');if(cr){var cs=SONGS.filter(function
     var ab=$('scauto');ab.textContent='曲ごとに自動で選ぶ';ab.className=SET.scene===0?'seg-like on':'seg-like';ab.onclick=function(){SET.scene=0;saveSet();buildSettings()};
     na.forEach(function(n,i){var b=document.createElement('button');b.className='sct'+(SET.scene===i+1?' on':'');b.innerHTML='<img alt="" src="data:image/jpeg;base64,'+SCTH[i]+'"><span>'+n+'</span>';b.onclick=function(){SET.scene=i+1;saveSet();buildSettings()};g.appendChild(b)})})();
   segFill('juiceseg',['ふつう','おおげさ'],SET.juice,function(i){SET.juice=i;saveSet()});
+  segFill('vnseg',['On','Off'],SET.vn===0?1:0,function(i){SET.vn=i===0?1:0;saveSet()});
   segFill('snapseg',['On','Off'],SET.snap===0?1:0,function(i){SET.snap=i===0?1:0;saveSet();if(i===0){try{initAudio();snapClick(AC.currentTime+0.01)}catch(e){}}});
   segFill('hittseg',['手拍子','スネア','ウッド','シェイカー'],SET.hitT,function(i){SET.hitT=i;saveSet();try{initAudio();Music.hitPerc(AC,master,AC.currentTime+0.03,1,i)}catch(e){}});
   segFill('hitseg',['ふつう','小さめ','なし'],SET.hit,function(i){SET.hit=i;saveSet();hitPrev(i)});
@@ -2436,7 +2447,7 @@ $('tprev').onclick=async function(){
   if(!TU||TU.busy)return;initAudio();
   var buf;try{buf=TU.pbuf||(TU.pbuf=await new Promise(function(res,rej){var p=AC.decodeAudioData(TU.bytes.slice(0),res,rej);if(p&&p.catch)p.catch(rej)}))}catch(e){$('tunenote').textContent='再生用に読み込めませんでした';return}
   var segs=TU.res.segments,ch=segs.filter(function(s){return s.label==='chorus'})[0]||segs[Math.floor(segs.length/2)],sb=Math.min(TU.res.barT.length-1,ch.bar0),st=TU.res.barT[sb]-0.0;
-  var t0=AC.currentTime+0.1,len=12;prevSrc=AC.createBufferSource();prevSrc.buffer=buf;var g=AC.createGain();g.gain.value=0.8;prevSrc.connect(g);g.connect(master);prevSrc.start(t0,st,len);
+  var t0=AC.currentTime+0.1,len=12;prevSrc=AC.createBufferSource();prevSrc.buffer=buf;var g=AC.createGain();g.gain.value=0.8*(SET.vn===0?1:impGain(buf));prevSrc.connect(g);g.connect(master);prevSrc.start(t0,st,len);
   TU.res.beatT.forEach(function(b,i){if(b>=st&&b<st+len)sClick(t0+(b-st),i%4===0)});
   $('tprev').textContent='Stop';prevTimer=setTimeout(stopPrev,len*1000+200);
 };
@@ -2722,7 +2733,7 @@ resize();
 window.__q=function(){return {lvl:useGL?GLR.level():-1,ema:ema,gl:useGL,err:GLR.err}};
 frame();
 
-window.__ameda={get WAIT(){return LASTWAIT},chartLv:chartLv,songLvs:songLvs,fingerFilter:fingerFilter,maxFingers:maxFingers,CAL:function(){return CAL},planShort:planShort,effImp:effImp,S:S,get T(){return T},get AC(){return AC},SONGS:SONGS,setSong:function(i,d){SONG=SONGS[i];DIFF=d==null?1:d},start:startGame,SET:SET,GLR:GLR};
+window.__ameda={impGain:impGain,get WAIT(){return LASTWAIT},chartLv:chartLv,songLvs:songLvs,fingerFilter:fingerFilter,maxFingers:maxFingers,CAL:function(){return CAL},planShort:planShort,effImp:effImp,S:S,get T(){return T},get AC(){return AC},SONGS:SONGS,setSong:function(i,d){SONG=SONGS[i];DIFF=d==null?1:d},start:startGame,SET:SET,GLR:GLR};
 })();
 </script>
 <script>/* ホーム画面から単体のアプリとして開いた時は、メニューへ戻る矢印は使わない(メニュー側のアプリで開いた時は残る) */(function(){try{var st=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;if(st&&/[?&]pwa=1/.test(location.search))sessionStorage.setItem('nndm_pwa','1');if(sessionStorage.getItem('nndm_pwa')==='1'){var b=document.getElementById('back');if(b)b.parentNode.removeChild(b)}}catch(e){}})()</script>
