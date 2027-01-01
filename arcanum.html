@@ -43,6 +43,7 @@
   /* ── Status (top) ── */
   .side {
     width: 100%;
+    height: 26px; /* 文字の種類が変わっても高さが動かないよう固定（ゲーム画面がずれない） */
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -50,8 +51,11 @@
     gap: 8px;
     flex-shrink: 0;
   }
-  .s-stat     { display:flex; flex-direction:row; align-items:baseline; gap:5px; }
-  .s-stat-row { display:flex; gap:10px; }
+  .s-stat     { display:flex; flex-direction:row; align-items:center; gap:5px; line-height:12px; }
+  .s-stat-row { display:flex; gap:10px; line-height:12px; }
+  .s-val, .s-val2, .s-label { line-height:12px; }
+  #sBall { display:inline-flex; align-items:center; min-width:38px; height:12px; }
+  .dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#aaa; margin-right:5px; flex-shrink:0; }
   .s-label    { font-size: 6px; color:#555; letter-spacing:.02em; }
   .s-val      { font-size: 9px; color:#aaa; }
   .s-val2     { font-size: 8px; color:#aaa; margin-left:3px; }
@@ -59,15 +63,15 @@
   #btnPause {
     font-family:'Press Start 2P',monospace;
     font-size:6px; background:transparent; color:#666;
-    border:none; padding:6px 0 6px 8px; cursor:pointer;
+    border:none; padding:0 0 0 8px; height:20px; line-height:20px; cursor:pointer;
   }
   #btnPause:active { color:#aaa; }
 
   /* ── Item legend (capsules) ── */
-  #legend { width:100%; padding:0 12px 8px; flex-shrink:0; }
+  #legend { width:100%; height:48px; padding:0 12px 8px; flex-shrink:0; }
   #legend .lg-items, #pList { display:grid; }
   #legend .lg-items { grid-template-columns:repeat(5,1fr); gap:8px 2px; }
-  .lg-it { display:flex; align-items:center; gap:4px; }
+  .lg-it { display:flex; align-items:center; gap:4px; height:16px; }
   .lg-it canvas { width:26px; height:12px; border:none; flex-shrink:0; }
   .lg-it span { font-size:6px; color:#666; white-space:nowrap; }
   /* ポーズ中は上の説明を隠す（ポーズ画面に詳しい一覧が出るため） */
@@ -85,6 +89,7 @@
     position: relative;
     flex-shrink: 0;
   }
+  #cap { position:absolute; z-index:1; pointer-events:none; border:none; image-rendering:auto; }
   canvas {
     display: block;
     image-rendering: pixelated;
@@ -129,17 +134,18 @@
   .new-rec.hide { display:none; }
 
   /* ── Card choice overlay ── */
-  .card-hd { font-size:7px; color:#fff; letter-spacing:.15em; }
-  .card-sub { font-size:5px; color:#777; letter-spacing:.1em; }
-  .cards-row { display:flex; flex-direction:column; gap:6px; width:90%; }
+  #ovCard { gap:12px; }
+  .card-hd { font-size:9px; color:#fff; letter-spacing:.15em; }
+  .card-sub { font-size:8px; color:#777; letter-spacing:.1em; font-family:sans-serif; margin-bottom:6px; }
+  .cards-row { display:flex; flex-direction:column; gap:8px; width:min(72%, 248px); }
   .card {
-    border:2px solid #444; padding:6px 8px; cursor:pointer;
-    display:flex; flex-direction:column; gap:3px;
+    border:2px solid #444; padding:8px 12px; cursor:pointer;
+    display:flex; flex-direction:column; gap:4px;
   }
   .card:active { background:rgba(255,255,255,.08); }
-  .c-rar  { font-size:4px; letter-spacing:.15em; }
-  .c-name { font-size:7px; letter-spacing:.05em; }
-  .c-desc { font-size:4.5px; color:#999; line-height:1.7; }
+  .c-rar  { font-size:5.5px; letter-spacing:.15em; }
+  .c-name { font-size:9px; letter-spacing:.05em; }
+  .c-desc { font-size:8px; color:#999; line-height:1.6; font-family:sans-serif; }
 </style>
 </head>
 <body>
@@ -153,7 +159,7 @@
       <span class="s-label">LV<span class="s-val2" id="sLv">01</span></span>
       <span class="s-label">ATK<span class="s-val2 atk" id="sAtkVal">1</span></span>
     </div>
-    <div class="s-stat"><span class="s-label">BALL</span><span class="s-val" id="sBall">●●</span></div>
+    <div class="s-stat"><span class="s-label">BALL</span><span class="s-val" id="sBall"></span></div>
     <button id="btnPause">PAUSE</button>
   </div>
 
@@ -163,6 +169,7 @@
   <!-- Canvas -->
   <div class="game-wrap" id="gameWrap">
     <canvas id="c"></canvas>
+    <canvas id="cap"></canvas>
 
     <!-- Title -->
     <div class="ov" id="ovTitle">
@@ -218,6 +225,9 @@
 //  ARCANUM  —  Roguelike Edition
 // ════════════════════════════════
 const canvas = document.getElementById('c');
+const capCv  = document.getElementById('cap');
+const capCtx = capCv.getContext('2d');
+let capScale = 1, capDirty = false;
 const ctx    = canvas.getContext('2d');
 const FW = 224, FH = 290;
 canvas.width = FW; canvas.height = FH;
@@ -292,6 +302,26 @@ function drawCap(c,x,y,id){
   for(let i=0;i<t.length;i++){ const g=CAP_GLYPH[t[i]]; if(!g) continue;
     for(let j=0;j<15;j++) if(g[j]==='1') c.fillRect(gx+i*4+(j%3),gy+Math.floor(j/3),1,1); }
 }
+// 画面の細かさで描くカプセル（位置は連続、文字は1ドット=整数ピクセルでくっきり）
+function drawCapHi(c,x,y,id,sc){
+  const k=dropInfo(id)||DROPS[1]; const w=20,h=9,r=h/2,cy=y+h/2;
+  const m=k.color.slice(1).match(/../g).map(v=>Math.round(parseInt(v,16)*0.82));
+  c.setTransform(sc,0,0,sc,0,0);
+  c.fillStyle='rgb('+m.join(',')+')';
+  c.beginPath(); c.arc(x+r,cy,r,Math.PI/2,Math.PI*1.5); c.arc(x+w-r,cy,r,-Math.PI/2,Math.PI/2); c.closePath(); c.fill();
+  c.setTransform(1,0,0,1,0,0);
+  const t=k.txt, cs=Math.max(1,Math.round(sc*0.8)); // 文字の1ドットの大きさ(実ピクセル)
+  const gw=(t.length*4-1)*cs;
+  const gx=Math.round((x+w/2)*sc-gw/2), gy=Math.round(cy*sc-2.5*cs);
+  c.fillStyle='rgba(20,20,20,0.92)';
+  for(let i=0;i<t.length;i++){ const g=CAP_GLYPH[t[i]]; if(!g) continue;
+    for(let j=0;j<15;j++) if(g[j]==='1') c.fillRect(gx+i*4*cs+(j%3)*cs, gy+Math.floor(j/3)*cs, cs, cs); }
+}
+function drawDropsHi(){
+  if(capDirty || drops.length){ capCtx.setTransform(1,0,0,1,0,0); capCtx.clearRect(0,0,capCv.width,capCv.height); }
+  capDirty = drops.length>0;
+  for(const d of drops) drawCapHi(capCtx,d.x,d.y,d.id,capScale);
+}
 function capIcon(id,cssW,cssH){
   const cv=document.createElement('canvas'); cv.width=88; cv.height=44;
   cv.style.width=cssW+'px'; cv.style.height=cssH+'px';
@@ -314,6 +344,13 @@ function resize() {
     canvas.style.height = Math.floor(FH * scale) + 'px';
   }
   side.style.width = legend.style.width = w+'px';
+  // 落ちてくるカプセル用の高解像度レイヤー（画面の細かさで描くので、動きが滑らか）
+  const dpr = window.devicePixelRatio||1;
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  capCv.style.left = canvas.clientLeft+'px'; capCv.style.top = canvas.clientTop+'px';
+  capCv.style.width = cw+'px'; capCv.style.height = ch+'px';
+  capCv.width = Math.max(1,Math.round(cw*dpr)); capCv.height = Math.max(1,Math.round(ch*dpr));
+  capScale = capCv.width / FW;
 }
 resize();
 window.addEventListener('resize', resize);
@@ -864,7 +901,7 @@ function updateUI(){
   document.getElementById('sLv').textContent=String(level).padStart(2,'0');
   const atkEl=document.getElementById('sAtkVal'); if(atkEl) atkEl.textContent=atkLevel;
   const rem=Math.max(0,lives-1);
-  document.getElementById('sBall').textContent=rem>0?'● '.repeat(rem).trim():'–';
+  document.getElementById('sBall').innerHTML='<i class="dot"></i>'.repeat(rem);
 }
 
 // ── Main loop ──
@@ -1301,7 +1338,7 @@ function drawAll(){
   ctx.globalAlpha=1;
 
   // Drops（単色の丸いカプセル＋ドット文字）
-  for(const d of drops){ drawCap(ctx,d.x,d.y,d.id); }
+  drawDropsHi();
 
   // Enemy bullets（細長い菱形で弾とわかりやすく）
   for(const eb of enemyBullets){
