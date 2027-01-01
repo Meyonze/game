@@ -53,27 +53,32 @@
   }
   .s-stat     { display:flex; flex-direction:row; align-items:center; gap:5px; line-height:12px; }
   .s-stat-row { display:flex; gap:10px; line-height:12px; }
-  .s-val, .s-val2, .s-label { line-height:12px; }
+  .s-val, .s-val2, .s-label { line-height:12px; white-space:nowrap; }
+  .side > * { flex-shrink:0; }
   #sBall { display:inline-flex; align-items:center; min-width:38px; height:12px; }
   .dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#aaa; margin-right:5px; flex-shrink:0; }
-  .s-label    { font-size: 6px; color:#555; letter-spacing:.02em; }
-  .s-val      { font-size: 9px; color:#aaa; }
-  .s-val2     { font-size: 8px; color:#aaa; margin-left:3px; }
+  .s-label    { font-size: calc(6px * var(--ui,1)); color:#555; letter-spacing:.02em; }
+  .s-val      { font-size: calc(9px * var(--ui,1)); color:#aaa; }
+  .s-val2     { font-size: calc(8px * var(--ui,1)); color:#aaa; margin-left:3px; }
   .s-val2.atk { color:#ff9966; }
   #btnPause {
+    position:relative;
     font-family:'Press Start 2P',monospace;
-    font-size:6px; background:transparent; color:#666;
-    border:none; padding:0 0 0 8px; height:20px; line-height:20px; cursor:pointer;
+    font-size:calc(7px * var(--ui,1)); background:transparent; color:#777;
+    border:none; padding:0 0 0 8px; height:20px; min-width:28px; line-height:20px; cursor:pointer;
   }
+  /* 押しやすいよう、見た目より広く反応させる */
+  #btnPause::after { content:''; position:absolute; inset:-12px -12px -12px -16px; }
   #btnPause:active { color:#aaa; }
 
   /* ── Item legend (capsules) ── */
   #legend { width:100%; height:48px; padding:0 12px 8px; flex-shrink:0; }
   #legend .lg-items, #pList { display:grid; }
-  #legend .lg-items { grid-template-columns:repeat(5,1fr); gap:8px 2px; }
+  #legend .lg-items { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px 2px; }
   .lg-it { display:flex; align-items:center; gap:4px; height:16px; }
   .lg-it canvas { width:26px; height:12px; border:none; flex-shrink:0; }
-  .lg-it span { font-size:6px; color:#666; white-space:nowrap; }
+  .lg-it { min-width:0; }
+  .lg-it span { font-size:calc(6px * var(--ui,1)); color:#666; white-space:nowrap; min-width:0; overflow:hidden; }
   /* ポーズ中は上の説明を隠す（ポーズ画面に詳しい一覧が出るため） */
   body:has(#ovPause:not(.hide)) #legend { visibility:hidden; }
 
@@ -160,7 +165,7 @@
       <span class="s-label">ATK<span class="s-val2 atk" id="sAtkVal">1</span></span>
     </div>
     <div class="s-stat"><span class="s-label">BALL</span><span class="s-val" id="sBall"></span></div>
-    <button id="btnPause">PAUSE</button>
+    <button id="btnPause" aria-label="ポーズ">II</button>
   </div>
 
   <!-- Item legend -->
@@ -352,8 +357,23 @@ function resize() {
   capCv.width = Math.max(1,Math.round(cw*dpr)); capCv.height = Math.max(1,Math.round(ch*dpr));
   capScale = capCv.width / FW;
 }
+// フォントの幅が違っても、上のステータスと説明がはみ出さないよう、文字の大きさを自動で縮める
+function fitUI(){
+  const side=document.querySelector('.side'), legend=document.getElementById('legend');
+  const over=()=>{
+    if(side.scrollWidth>side.clientWidth+0.5) return true;
+    const spans=legend.querySelectorAll('.lg-it span');
+    for(const sp of spans) if(sp.scrollWidth>sp.clientWidth+0.5) return true;
+    return false;
+  };
+  const root=document.documentElement;
+  let ui=1; root.style.setProperty('--ui',ui);
+  while(over() && ui>0.45){ ui=Math.round((ui-0.05)*100)/100; root.style.setProperty('--ui',ui); }
+}
 resize();
-window.addEventListener('resize', resize);
+fitUI(); resize();
+window.addEventListener('resize', ()=>{ resize(); fitUI(); resize(); });
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ fitUI(); resize(); });
 
 // ── Constants ──
 const PW0 = 36, PH0 = 5, PY = FH - 20;
@@ -902,6 +922,7 @@ function updateUI(){
   const atkEl=document.getElementById('sAtkVal'); if(atkEl) atkEl.textContent=atkLevel;
   const rem=Math.max(0,lives-1);
   document.getElementById('sBall').innerHTML='<i class="dot"></i>'.repeat(rem);
+  { const sd=document.querySelector('.side'); if(sd && sd.scrollWidth>sd.clientWidth+0.5) fitUI(); }
 }
 
 // ── Main loop ──
@@ -1520,10 +1541,10 @@ document.getElementById('btnPause').addEventListener('click', ()=>{
   if(state==='play'){
     state='pause'; paused=true;
     document.getElementById('ovPause').classList.remove('hide');
-    document.getElementById('btnPause').textContent='RESUME';
+    document.getElementById('btnPause').textContent='II';
   } else if(state==='pause'){
     document.getElementById('ovPause').classList.add('hide');
-    document.getElementById('btnPause').textContent='PAUSE';
+    document.getElementById('btnPause').textContent='II';
     state='play'; paused=false;
   }
 });
@@ -1572,7 +1593,7 @@ function resumeRun(){
     updateUI();
     state='pause'; paused=true;
     document.getElementById('ovPause').classList.remove('hide');
-    document.getElementById('btnPause').textContent='RESUME';
+    document.getElementById('btnPause').textContent='II';
     lastTs=null; acc=0;
     if(!raf) raf=requestAnimationFrame(loop);
     return true;
@@ -1680,7 +1701,7 @@ setInterval(function(){mzBack.show(['play','pause','roundstart'].indexOf(state)>
 mzBack.onTap(function(){
  if(state==='play')$('btnPause').click();
  mzBack.ask({note:'今のプレイは中断され、タイトルへ戻ります。',
-  leave:function(){state='title';paused=false;$('ovPause').classList.add('hide');$('ovRound').classList.add('hide');$('btnPause').textContent='PAUSE';$('ovTitle').classList.remove('hide');$('titleHi').textContent='HI: '+fmt(hi);}});
+  leave:function(){state='title';paused=false;$('ovPause').classList.add('hide');$('ovRound').classList.add('hide');$('btnPause').textContent='II';$('ovTitle').classList.remove('hide');$('titleHi').textContent='HI: '+fmt(hi);}});
 });
 })();
 </script>
