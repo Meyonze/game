@@ -11,7 +11,7 @@
   body {
     background: #000;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
     width: 100vw;
     height: 100svh;
@@ -32,47 +32,53 @@
 
   .wrapper {
     display: flex;
-    align-items: stretch;
-    /* サイドパネル72px＋キャンバス224px = 合計296px基準でスケール */
-    height: min(620px, 100svh, calc(100vw * 290 / 296));
-    max-width: 100vw;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100vw;
+    /* 左上の戻るボタンと重ならないよう上に余白 */
+    padding-top: 52px;
   }
 
-  /* ── Side panel ── */
+  /* ── Status (top) ── */
   .side {
-    width: 72px;
+    width: 100%;
     display: flex;
-    flex-direction: column;
-    background: #000;
-    border: 2px solid #333;
-    border-right: none;
-    padding: 6px 4px 4px;
-    gap: 4px;
-    overflow-y: auto;
-    overflow-x: hidden;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px 6px;
+    gap: 8px;
     flex-shrink: 0;
   }
-  .side::-webkit-scrollbar { width:2px; }
-  .side::-webkit-scrollbar-thumb { background:#333; }
+  .s-stat     { display:flex; flex-direction:row; align-items:baseline; gap:5px; }
+  .s-stat-row { display:flex; gap:10px; }
+  .s-label    { font-size: 6px; color:#555; letter-spacing:.02em; }
+  .s-val      { font-size: 9px; color:#aaa; }
+  .s-val2     { font-size: 8px; color:#aaa; margin-left:3px; }
+  .s-val2.atk { color:#ff9966; }
   #btnPause {
     font-family:'Press Start 2P',monospace;
-    font-size:5px; background:#111; color:#555;
-    border:1px solid #333; padding:5px 0;
-    cursor:pointer; width:100%;
-    flex-shrink:0; margin-top:4px;
+    font-size:6px; background:transparent; color:#666;
+    border:none; padding:6px 0 6px 8px; cursor:pointer;
   }
-  #btnPause:active { background:#222; color:#aaa; }
-  .s-stat     { display:flex; flex-direction:column; align-items:center; margin:1px 0; }
-  .s-stat-row { display:flex; justify-content:space-around; margin:2px 0; }
-  .s-label    { font-size: 4px; color:#555; letter-spacing:.02em; }
-  .s-val      { font-size: 6px; color:#aaa; display:block; text-align:center; margin-top:1px; }
-  .s-val2     { font-size: 6px; color:#aaa; margin-left:2px; }
-  .s-val2.atk { color:#ff9966; }
-  .s-div      { border-top:1px solid #1a1a1a; margin:3px 0; }
-  .s-items { display:flex; flex-direction:column; gap:0.5px; margin-top:1px; }
-  .s-item  { display:flex; align-items:center; gap:2px; }
-  .s-tag   { font-size:3.5px; width:10px; height:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-family:'Press Start 2P',monospace; }
-  .s-desc  { font-size:3.5px; color:#555; }
+  #btnPause:active { color:#aaa; }
+
+  /* ── Item legend (capsules) ── */
+  #legend { width:100%; padding:0 12px 8px; flex-shrink:0; }
+  #legend .lg-items, #pList { display:grid; }
+  #legend .lg-items { grid-template-columns:repeat(5,1fr); gap:8px 2px; }
+  .lg-it { display:flex; align-items:center; gap:4px; }
+  .lg-it canvas { width:26px; height:12px; border:none; flex-shrink:0; }
+  .lg-it span { font-size:6px; color:#666; white-space:nowrap; }
+  /* ポーズ中は上の説明を隠す（ポーズ画面に詳しい一覧が出るため） */
+  body:has(#ovPause:not(.hide)) #legend { visibility:hidden; }
+
+  /* ── Pause list ── */
+  #pList { display:flex; flex-direction:column; gap:10px; margin:18px 0 0; }
+  #pList .r { display:grid; grid-template-columns:36px 62px auto; align-items:center; gap:0 8px; }
+  #pList canvas { width:36px; height:16px; border:none; }
+  #pList .n { font-size:7px; color:#ccc; letter-spacing:.04em; }
+  #pList .e { font-family:sans-serif; font-size:9.5px; color:#aaa; letter-spacing:.02em; }
 
   /* ── Canvas area ── */
   .game-wrap {
@@ -104,6 +110,7 @@
   .ov-h1 { font-size: clamp(14px,5vw,22px); color:#fff; text-shadow:0 0 15px #fff,0 0 30px #88f; letter-spacing:.1em; text-align:center; }
   .ov-h2 { font-size: 7px; color:#ffcc00; text-shadow:0 0 8px #fc0; letter-spacing:.1em; text-align:center; line-height:2; }
   .ov-sm { font-size: 5px; color:#666; letter-spacing:.1em; text-align:center; line-height:2.2; }
+  #ovPause .ov-btn { margin-top:26px; }
   .ov-btn {
     font-family:'Press Start 2P',monospace; font-size:7px;
     background:#000; color:#fff; border:2px solid #fff;
@@ -138,58 +145,20 @@
 <body>
 <div class="wrapper">
 
-  <!-- Side panel -->
+  <!-- Status (top) -->
   <div class="side">
-    <div class="s-stat">
-      <span class="s-label">SCORE</span>
-      <span class="s-val" id="sScore">000000</span>
-    </div>
-    <div class="s-stat">
-      <span class="s-label">BEST</span>
-      <span class="s-val" id="sHi">000000</span>
-    </div>
+    <div class="s-stat"><span class="s-label">SCORE</span><span class="s-val" id="sScore">000000</span></div>
+    <div class="s-stat"><span class="s-label">BEST</span><span class="s-val" id="sHi">000000</span></div>
     <div class="s-stat-row">
       <span class="s-label">LV<span class="s-val2" id="sLv">01</span></span>
       <span class="s-label">ATK<span class="s-val2 atk" id="sAtkVal">1</span></span>
     </div>
-
-    <div class="s-stat">
-      <span class="s-label">BALL</span>
-      <span class="s-val" id="sBall">●●</span>
-    </div>
-    <div class="s-div"></div>
-    <div>
-      <div class="s-label">CARD▼</div>
-      <div class="s-items">
-        <div class="s-item"><span class="s-tag" style="background:#44aaff">S</span><span class="s-desc">SLOW</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#88ff88;color:#000">W</span><span class="s-desc">WIDE</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#44ff44;color:#000">C</span><span class="s-desc">CATCH</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ff6666">L</span><span class="s-desc">LASER</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ff00ff">T</span><span class="s-desc">THRU∞</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ffaa00;color:#000">BR</span><span class="s-desc">BRKR</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ff88ff">M</span><span class="s-desc">MULTI</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#55ddff;color:#000">G</span><span class="s-desc">GIANT</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#aaffff;color:#000">N</span><span class="s-desc">MAGNT</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ff8866;color:#000">A+</span><span class="s-desc">ATK+</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ff9966;color:#000">H</span><span class="s-desc">HEAVY</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#cc44ff">SH</span><span class="s-desc">SHLLD</span></div>
-      </div>
-    </div>
-    <div class="s-div"></div>
-    <div>
-      <div class="s-label">DROP◆</div>
-      <div class="s-items">
-        <div class="s-item"><span class="s-tag" style="background:#ff6600">F</span><span class="s-desc">FIRE</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#00dd88;color:#000">E</span><span class="s-desc">EXPD</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ff2222">K</span><span class="s-desc">BRST</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#88ccff;color:#000">W</span><span class="s-desc">SLOW</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ffd700;color:#000">P</span><span class="s-desc">+LIF</span></div>
-        <div class="s-item"><span class="s-tag" style="background:#ffd700;color:#000">$</span><span class="s-desc">SCR</span></div>
-      </div>
-    </div>
-    <div class="s-div"></div>
+    <div class="s-stat"><span class="s-label">BALL</span><span class="s-val" id="sBall">●●</span></div>
     <button id="btnPause">PAUSE</button>
   </div>
+
+  <!-- Item legend -->
+  <div id="legend"><div class="lg-items" id="lgItems"></div></div>
 
   <!-- Canvas -->
   <div class="game-wrap" id="gameWrap">
@@ -207,8 +176,9 @@
     </div>
 
     <!-- Pause overlay -->
-    <div class="ov hide" id="ovPause">
+    <div class="ov hide" id="ovPause" style="background:rgba(0,0,5,.97)">
       <div class="ov-h1">PAUSE</div>
+      <div id="pList"></div>
       <button class="ov-btn" id="btnResume">RESUME</button>
     </div>
 
@@ -308,17 +278,42 @@ const SFX = {
   card:   ()=> playTone(330,'sine',0.14,0.14,660),
 };
 
+// ── Capsule (落ちてくるアイテム／説明で共通の見た目) ──
+const CAP_GLYPH={'A':'010101111101101','B':'110101110101110','P':'111101111100100','L':'100100100100111','S':'111100111001111',
+  'E':'111100110100111','F':'111100110100100','+':'000010111010000','1':'010110010010111','2':'110001010100111','$':'011110111011110'};
+function drawCap(c,x,y,id){
+  const k=dropInfo(id)||DROPS[1]; const w=20,h=9,r=h/2,cy=y+h/2;
+  const m=k.color.slice(1).match(/../g).map(v=>Math.round(parseInt(v,16)*0.82));
+  c.fillStyle='rgb('+m.join(',')+')';
+  c.beginPath(); c.arc(x+r,cy,r,Math.PI/2,Math.PI*1.5); c.arc(x+w-r,cy,r,-Math.PI/2,Math.PI/2); c.closePath(); c.fill();
+  // 文字は1ピクセル単位のドットで描く（拡大してもにじまない）
+  const t=k.txt, gw=t.length*4-1, gx=Math.round(x+(w-gw)/2), gy=Math.round(y+2);
+  c.fillStyle='rgba(20,20,20,0.92)';
+  for(let i=0;i<t.length;i++){ const g=CAP_GLYPH[t[i]]; if(!g) continue;
+    for(let j=0;j<15;j++) if(g[j]==='1') c.fillRect(gx+i*4+(j%3),gy+Math.floor(j/3),1,1); }
+}
+function capIcon(id,cssW,cssH){
+  const cv=document.createElement('canvas'); cv.width=88; cv.height=44;
+  cv.style.width=cssW+'px'; cv.style.height=cssH+'px';
+  const c=cv.getContext('2d'); c.scale(4,4); drawCap(c,1,1,id); return cv;
+}
 function resize() {
-  const wrapper = document.querySelector('.wrapper');
-  const side    = document.querySelector('.side');
-  const wrapH   = wrapper.clientHeight;
-  const sideW   = side.offsetWidth;
-  const availW  = Math.min(document.documentElement.clientWidth - sideW, FW * (wrapH / FH));
-  const scaleH  = wrapH / FH;
-  const scaleW  = availW / FW;
-  const scale   = Math.min(scaleH, scaleW);
-  canvas.style.width  = Math.floor(FW * scale) + 'px';
-  canvas.style.height = Math.floor(FH * scale) + 'px';
+  const side   = document.querySelector('.side');
+  const legend = document.getElementById('legend');
+  const wrap   = document.querySelector('.wrapper');
+  const padTop = parseFloat(getComputedStyle(wrap).paddingTop)||0;
+  const availW = document.documentElement.clientWidth;
+  let w = availW;
+  // 説明の折り返しで高さが変わるので、幅を決め直しながら2回計算する
+  for(let i=0;i<2;i++){
+    side.style.width = legend.style.width = w+'px';
+    const availH = window.innerHeight - padTop - side.offsetHeight - legend.offsetHeight - 6;
+    const scale  = Math.min(availW / FW, availH / FH);
+    w = Math.floor(FW * scale);
+    canvas.style.width  = w + 'px';
+    canvas.style.height = Math.floor(FH * scale) + 'px';
+  }
+  side.style.width = legend.style.width = w+'px';
 }
 resize();
 window.addEventListener('resize', resize);
@@ -467,45 +462,49 @@ function buildBricks() {
 }
 
 // ── Drop types ──
-// カード系（四角・各色）: 取得→カード3択
+// カード系: 攻撃(A)・ボール(B)・パドル(P)の3色。取ると、その系統から3択になる
 const DROPS = [
-  {id:'S', color:'#44aaff', label:'SLOW'},
-  {id:'M', color:'#ff88ff', label:'MULTI'},
-  {id:'C', color:'#44ff44', label:'CATCH'},
-  {id:'L', color:'#ff6666', label:'LASER'},
-  {id:'V', color:'#88ff88', label:'WIDE'},
-  {id:'T', color:'#dd88ff', label:'THRU'},
-  {id:'G', color:'#55ddff', label:'GIANT'},
-  {id:'X', color:'#cc44ff', label:'SHIELD'},
-  {id:'A', color:'#ffaa44', label:'ACCEL'},
-  {id:'N', color:'#aaffff', label:'MAGNT'},
+  {id:'cA', color:'#ff5aa5', label:'ATTACK', txt:'A'},
+  {id:'cB', color:'#a07bff', label:'BALL',   txt:'B'},
+  {id:'cP', color:'#2fc8d8', label:'PADDLE', txt:'P'},
 ];
-// 金色: ライフ/スコア系　緑: 一時強化系
+// 効果が決まっているアイテム（金: ライフ/スコア、ほかは効果ごとの色）
 const BONUS_DROPS = [
-  {id:'P', color:'#ffd700', label:'+LIFE'},   // 金
-  {id:'2', color:'#ffd700', label:'+2LIF'},   // 金
-  {id:'$', color:'#ffd700', label:'SCORE'},   // 金
-  {id:'F', color:'#ff6600', label:'FIRE'},    // 橙: FIREBALL(5秒アーマー無視)
-  {id:'E', color:'#00dd88', label:'EXPD'},    // 緑: EXPAND(8秒パドル2倍)
-  {id:'K', color:'#ff2222', label:'BURST'},   // 赤: LASER BURST(一斉射撃)
-  {id:'W', color:'#88ccff', label:'SLOW'},    // 青白: SLOW FIELD(5秒スロー)
+  {id:'P', color:'#ffd700', label:'LIFE+1', txt:'+1', gold:1},
+  {id:'2', color:'#ffd700', label:'LIFE+2', txt:'+2', gold:1},
+  {id:'$', color:'#ffd700', label:'SCORE',  txt:'$',  gold:1},
+  {id:'F', color:'#ff7a1a', label:'FIRE',   txt:'F'},    // FIREBALL(6秒 装甲ブロックも壊せる)
+  {id:'E', color:'#4cd964', label:'EXPAND', txt:'E'},    // EXPAND(8秒 パドルが広がる)
+  {id:'K', color:'#ff2a2a', label:'LASER',  txt:'L'},    // LASER BURST(一斉射撃12発)
+  {id:'W', color:'#a9c9ff', label:'SLOW',   txt:'S'},    // SLOW FIELD(5秒スロー)
 ];
+// カードの系統ごとの出やすさ。ATTACKは強いカード(EPIC)が多いので、落ちにくい「当たり」にしている
+// （全体のEPICの出方が従来の約4%に近くなるよう調整：ATTACK 7% → 全体のEPICは約4.8%）
+const CARD_KIND_W = [['cA',0.07],['cB',0.465],['cP',0.465]];
+function pickCardKind(){
+  let r=Math.random();
+  for(const [id,w] of CARD_KIND_W){ if((r-=w)<0) return id; }
+  return 'cB';
+}
+// 古い保存データのカード系アイテム(S,M,C...)を新しい3系統に読み替える
+const LEGACY_CARD_KIND = {S:'cB',M:'cB',C:'cP',L:'cA',V:'cP',T:'cB',G:'cB',X:'cP',A:'cA',N:'cP'};
+function normDropId(id){
+  if(!id) return id;
+  if(dropInfo(id)) return id;
+  return LEGACY_CARD_KIND[id] || 'cB';
+}
 function pickEnemyDrop() {
-  // 敵撃破: Rare以上確定ドロップ
+  // 敵撃破: カード55% / 一時アイテム25% / ライフ15% / +2ライフ5%
+  // （カードの系統は通常ブロックと同じ出やすさ。従来もカードの中身は全種からの抽選だったため難しさは変わらない）
   const r = Math.random();
   if(r < 0.55){
-    // Rareカード（CATCH/THROUGH/MULTI/GIANT/MAGNETから）
-    const rares = ['C','T','M','G','N'];
-    return rares[Math.floor(Math.random()*rares.length)];
+    return pickCardKind();
   } else if(r < 0.80){
-    // 一時アイテム（FIREBALL/EXPAND/BURST/SLOW）
     const tmp = ['F','E','K','W'];
     return tmp[Math.floor(Math.random()*tmp.length)];
   } else if(r < 0.95){
-    // ライフ
     return 'P';
   } else {
-    // 超レア: +2LIFE
     return '2';
   }
 }
@@ -513,15 +512,14 @@ function pickEnemyDrop() {
 function pickDrop() {
   const r = Math.random();
   if(r < 0.82){
-    // カード系（四角）
-    const id = DROPS[Math.floor(Math.random()*DROPS.length)].id;
-    return id;
+    // カード系
+    return pickCardKind();
   } else if(r < 0.95){
-    // 一時アイテム（ひし形・橙/緑/赤/青白）
+    // 一時アイテム（橙/緑/赤/青白）
     const tmp = ['F','E','K','W'];
     return tmp[Math.floor(Math.random()*tmp.length)];
   } else {
-    // ライフ/スコア（ひし形・金、極レア）
+    // ライフ/スコア（金、極レア）
     const b = Math.random();
     if(b < 0.20) return '$';   // SCORE 出現率低め
     if(b < 0.75) return 'P';   // +LIFE
@@ -530,6 +528,28 @@ function pickDrop() {
 }
 function isBonus(id){ return BONUS_DROPS.some(d=>d.id===id); }
 function dropInfo(id){ return DROPS.find(d=>d.id===id) || BONUS_DROPS.find(d=>d.id===id); }
+
+// 上の説明とポーズ画面の一覧（カプセルは実物と同じ描き方）
+const DROP_EFFECT = {
+  cA:'攻撃系：威力・レーザーなど3択', cB:'ボール系：速度・数・貫通など3択', cP:'パドル系：幅・守りなど3択',
+  F:'6秒間、装甲ブロックも壊せる', E:'8秒間、パドルが広がる', K:'レーザーを一斉に12発', W:'5秒間、ボールが遅くなる',
+  P:'ライフ +1（最大5）', '2':'ライフ +2（最大5）', '$':'得点が×1.5（最大×6・ゲーム終了まで）',
+};
+(function buildLegend(){
+  const ids=['cA','cB','cP','F','E','K','W','P','2','$'];
+  const top=document.getElementById('lgItems'), list=document.getElementById('pList');
+  for(const id of ids){
+    const k=dropInfo(id);
+    const it=document.createElement('div'); it.className='lg-it';
+    const sp=document.createElement('span'); sp.textContent=k.label;
+    it.append(capIcon(id,26,12),sp); top.appendChild(it);
+    const r=document.createElement('div'); r.className='r';
+    const n=document.createElement('span'); n.className='n'; n.textContent=k.label;
+    const e=document.createElement('span'); e.className='e'; e.textContent=DROP_EFFECT[id];
+    r.append(capIcon(id,36,16),n,e); list.appendChild(r);
+  }
+})();
+
 
 // ── Card pool ──
 // rar: C=Common, R=Rare, E=Epic, U=Ultra
@@ -601,9 +621,16 @@ function spawnExtra(n) {
   }
 }
 
-function pick3Cards() {
+// カードの系統（A=攻撃 / B=ボール / P=パドル）
+const CARD_KIND = {
+  atk1:'cA', heavy:'cA', surge:'cA', laser1:'cA', laser2:'cA', homing:'cA', chain:'cA', breaker:'cA', plasma:'cA',
+  slow:'cB', multi1:'cB', multi2:'cB', giant:'cB', thruinf:'cB',
+  wide1:'cP', wide2:'cP', wide3:'cP', catch:'cP', magnet:'cP', shield:'cP', barrier:'cP',
+};
+function pick3Cards(kind) {
+  const pool = CARDS.filter(c=>!kind || CARD_KIND[c.id]===kind);
   const w=[];
-  for(const c of CARDS){
+  for(const c of pool){
     if(c.rar==='U'){
       if(c.id==='thruinf' && Math.random()>0.02) continue;  // THROUGH∞: 2%
       else if(c.id==='breaker' && Math.random()>0.03) continue; // BREAKER: 3%
@@ -614,7 +641,7 @@ function pick3Cards() {
     const cnt = Math.max(1, Math.round(n));
     for(let i=0;i<cnt;i++) w.push(c);
   }
-  if(w.length===0) for(const c of CARDS) if(c.rar==='C') w.push(c);
+  if(w.length===0) for(const c of pool) if(c.rar==='C') w.push(c);
   const out=[]; const used=new Set();
   let tries=0;
   while(out.length<3 && tries<200){
@@ -622,16 +649,23 @@ function pick3Cards() {
     const c=w[Math.floor(Math.random()*w.length)];
     if(!used.has(c.id)){used.add(c.id);out.push(c);}
   }
+  // 候補が3枚に満たない時（ATTACKは普通のカードが少ない）は、同じ系統の残りから補う
+  if(out.length<3){
+    const rest=pool.filter(c=>!used.has(c.id));
+    while(out.length<3 && rest.length){
+      out.push(rest.splice(Math.floor(Math.random()*rest.length),1)[0]);
+    }
+  }
   return out;
 }
 
-function showCards(dropId) {
+function showCards(kind) {
   state='card';
   const row=document.getElementById('cardsRow');
   row.innerHTML='';
   const rarName={C:'COMMON',R:'RARE',E:'EPIC',U:'★ ULTRA ★'};
   const rarCol ={C:'#888', R:'#44aaff', E:'#cc44ff', U:'#ff0000'};
-  pick3Cards().forEach(c=>{
+  pick3Cards(kind).forEach(c=>{
     const d=document.createElement('div');
     d.className='card'; d.style.borderColor=rarCol[c.rar];
     d.innerHTML=`<div class="c-rar" style="color:${rarCol[c.rar]}">${rarName[c.rar]}</div>
@@ -1104,7 +1138,7 @@ function applyDrop(id){
         break;
     }
   } else {
-    showCards();
+    showCards(id);
   }
 }
 
@@ -1266,48 +1300,8 @@ function drawAll(){
   }
   ctx.globalAlpha=1;
 
-  // Drops（アルカノイド風横長カプセル）
-  for(const d of drops){
-    const dc=dropInfo(d.id);
-    const col=dc?dc.color:'#fff';
-    const x=d.x, y=d.y, w=20, h=9;
-    const cy=y+h/2, r=h/2; // 左右の半円半径=4.5
-    const isB=isBonus(d.id);
-
-    // 本体グラデーション（上から下）
-    const cg=ctx.createLinearGradient(x,y,x,y+h);
-    cg.addColorStop(0,col+'cc');
-    cg.addColorStop(0.45,col);
-    cg.addColorStop(1,col+'66');
-    ctx.fillStyle=cg;
-    // 左半円
-    ctx.beginPath(); ctx.arc(x+r,cy,r,-Math.PI/2,Math.PI/2,true); ctx.fill();
-    // 中央矩形
-    ctx.fillRect(x+r,y,w-r*2,h);
-    // 右半円
-    ctx.beginPath(); ctx.arc(x+w-r,cy,r,-Math.PI/2,Math.PI/2); ctx.fill();
-
-    // 上部ハイライト（ガラス光沢）
-    ctx.fillStyle='rgba(255,255,255,0.4)';
-    ctx.fillRect(x+r,y+1,w-r*2,2);
-    ctx.beginPath(); ctx.arc(x+r,cy,r-1,-Math.PI/2,Math.PI/2,true); ctx.fill();
-
-    // ボーナス系は金の横帯
-    if(isB){
-      ctx.fillStyle='rgba(255,210,0,0.5)';
-      ctx.fillRect(x+r,y+3,w-r*2,3);
-    }
-
-    // 枠線
-    ctx.strokeStyle=isB?'rgba(255,220,0,0.9)':'rgba(255,255,255,0.35)';
-    ctx.lineWidth=0.8;
-    ctx.beginPath();
-    ctx.arc(x+r,cy,r,-Math.PI/2,Math.PI/2,true);
-    ctx.lineTo(x+w-r,y);
-    ctx.arc(x+w-r,cy,r,-Math.PI/2,Math.PI/2);
-    ctx.lineTo(x+r,y+h);
-    ctx.closePath(); ctx.stroke();
-  }
+  // Drops（単色の丸いカプセル＋ドット文字）
+  for(const d of drops){ drawCap(ctx,d.x,d.y,d.id); }
 
   // Enemy bullets（細長い菱形で弾とわかりやすく）
   for(const eb of enemyBullets){
@@ -1532,6 +1526,9 @@ function resumeRun(){
     ({score,level,lives,nextExtend,wideLevel,throughLevel,multiLevel,laserLevel,catchMode,laserPiercing,shieldActive,magnetMode,barrierCount,homingMode,breakerMode,
       ballSpeedMult,paddleSizeBonus,ballSizeMult,chainMult,chainCount,paddle,ball,balls2,bricks,drops,lasers,stateTimer,laserCD,throughHits,
       fireTimer,expandTimer,slowTimer,atkLevel,heavyMode,enemyBullets,enemyFireTimer,playerHasFired,scoreMult}=s);
+    // 古い保存データのカード系アイテムを新しい3系統に読み替える
+    for(const b of (bricks||[])) if(b&&b.drop) b.drop=normDropId(b.drop);
+    for(const d of (drops||[])) if(d&&d.id) d.id=normDropId(d.id);
     parts=[];
     document.getElementById('ovTitle').classList.add('hide');
     document.getElementById('ovRound').classList.add('hide');
